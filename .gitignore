@@ -1,0 +1,19 @@
+# Dependencies and packed artifacts
+node_modules/
+*.tgz
+
+# Local runtime configuration and secrets
+.env
+.env.*
+pushme/
+pushme-notify/
+config.local.json
+
+# Logs, coverage and editor files
+*.log
+npm-debug.log*
+coverage/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

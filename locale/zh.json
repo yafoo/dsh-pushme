@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PushMe 推送",
+    "description": "把 DeepSeek Harness 的确认、任务状态、Token 用量和官方账户余额推送到 PushMe。"
+  }
+}

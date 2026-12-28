@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import test from 'node:test'
+
+import {
+  ConfigError,
+  ConfigStore,
+  DEFAULT_ENDPOINT,
+  applyConfigPatch,
+  configPath,
+  defaultConfig,
+  legacyConfigPath,
+  normalizeEndpoint,
+  publicConfig,
+  pushUrl,
+} from '../lib/config.js'
+import { normalizeBalance } from '../lib/engine.js'
+import {
+  addDecimals,
+  buildBalanceMessage,
+  buildNotification,
+  buildTokenMessage,
+  cleanDetail,
+  shortSession,
+} from '../lib/format.js'
+
+test('defaults: official endpoint, empty key, safe notification and data choices', () => {
+  const config = defaultConfig()
+  assert.equal(config.endpoint, '')
+  assert.equal(config.pushKey, '')
+  assert.equal(config.enabled, true)
+  assert.equal(pushUrl(config.endpoint), 'https://push.i-i.me')
+  assert.equal(pushUrl(''), DEFAULT_ENDPOINT)
+  assert.deepEqual(
+    Object.entries(config.notifications).filter(([, on]) => on).map(([name]) => name).sort(),
+    ['approval', 'blocked', 'completed', 'failed', 'maxTokens', 'question'].sort(),
+  )
+  assert.equal(config.data.tokens.enabled, true)
+  assert.equal(config.data.balance.enabled, true)
+  assert.equal(config.notificationType, 'text')
+})
+
+test('endpoint normalization keeps a self-hosted prefix and rejects unsafe URLs', () => {
+  assert.equal(normalizeEndpoint('  push.example.test/base/  '), 'http://push.example.test/base')
+  assert.equal(normalizeEndpoint('https://push.example.test:8443/prefix/'), 'https://push.example.test:8443/prefix')
+  assert.equal(normalizeEndpoint(''), '')
+  for (const bad of ['ftp://example.test', 'https://user:pass@example.test', 'https://example.test/?a=1', 'https://example.test/#x', 'https://example.test/a b']) {
+    assert.throws(() => normalizeEndpoint(bad), ConfigError, bad)
+  }
+})
+
+test('patch validation: empty key preserves, explicit clear removes, key is never returned', () => {
+  const secret = 'secret-value-1234'
+  const saved = applyConfigPatch(defaultConfig(), {
+    pushKey: secret,
+    endpoint: 'push.example.test/base/',
+    notifications: { started: true, toolFailed: true },
+    data: {
+      tokens: { intervalSec: 15, points: 7, format: 'echarts' },
+      balance: { enabled: false, intervalSec: 45, points: 4, format: 'svg' },
+    },
+  })
+  assert.equal(saved.pushKey, secret)
+  assert.equal(saved.endpoint, 'http://push.example.test/base')
+  assert.equal(saved.notifications.started, true)
+  assert.equal(saved.notifications.completed, true)
+  assert.equal(saved.data.tokens.intervalSec, 15)
+  assert.equal(saved.data.balance.enabled, false)
+
+  const unchanged = applyConfigPatch(saved, { pushKey: '   ' })
+  assert.equal(unchanged.pushKey, secret)
+  const cleared = applyConfigPatch(saved, { pushKey: '', clearKey: true })
+  assert.equal(cleared.pushKey, '')
+
+  const pub = publicConfig(saved)
+  assert.equal(pub.pushKeySet, true)
+  assert.equal('pushKey' in pub, false)
+  assert.equal('pushKeyHint' in pub, false)
+  assert.equal(JSON.stringify(pub).includes(secret), false)
+  assert.equal(JSON.stringify(pub).includes('1234'), false)
+  assert.equal(publicConfig(cleared).pushKeySet, false)
+
+  assert.throws(() => applyConfigPatch(saved, { pushKey: 'new', clearKey: true }), ConfigError)
+  assert.throws(() => applyConfigPatch(saved, { pushKey: 'bad\nkey' }), ConfigError)
+  assert.throws(() => applyConfigPatch(saved, { enabled: 'yes' }), ConfigError)
+})
+
+test('patch validation enforces update-frequency, points and format limits', () => {
+  const config = defaultConfig()
+  for (const bad of [
+    { data: { tokens: { intervalSec: 9 } } },
+    { data: { tokens: { intervalSec: 3601 } } },
+    { data: { tokens: { intervalSec: 10.5 } } },
+    { data: { balance: { intervalSec: 29 } } },
+    { data: { balance: { points: 1 } } },
+    { data: { tokens: { points: 61 } } },
+    { data: { tokens: { format: 'html' } } },
+    { notificationType: 'html' },
+    { notifications: { approval: 1 } },
+    { notifications: { unknown: true } },
+  ]) {
+    // Unknown notification keys are dropped rather than persisted.
+    if (bad.notifications?.unknown) {
+      assert.equal('unknown' in applyConfigPatch(config, bad).notifications, false)
+      continue
+    }
+    assert.throws(() => applyConfigPatch(config, bad), ConfigError, JSON.stringify(bad))
+  }
+  const edge = applyConfigPatch(config, {
+    data: { tokens: { intervalSec: 10, points: 2 }, balance: { intervalSec: 30, points: 60 } },
+  })
+  assert.equal(edge.data.tokens.intervalSec, 10)
+  assert.equal(edge.data.balance.points, 60)
+})
+
+test('config location follows DSH_HOME and the store survives a save/load round trip', async () => {
+  assert.equal(configPath({ DSH_HOME: 'C:\\custom-dsh' }, 'C:\\home'), join('C:\\custom-dsh', 'pushme', 'config.json'))
+  assert.equal(configPath({}, join('C:', 'home')), join(join('C:', 'home'), '.dsh', 'pushme', 'config.json'))
+  assert.equal(legacyConfigPath({ DSH_HOME: 'C:\\custom-dsh' }, 'C:\\home'), join('C:\\custom-dsh', 'pushme-notify', 'config.json'))
+  assert.equal(legacyConfigPath({}, join('C:', 'home')), join(join('C:', 'home'), '.dsh', 'pushme-notify', 'config.json'))
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-pushme-test-'))
+  try {
+    const file = join(directory, 'nested', 'config.json')
+    const store = new ConfigStore(file)
+    assert.equal((await store.load()).pushKey, '')
+    const next = applyConfigPatch(store.get(), { pushKey: 'persisted-key', endpoint: 'https://push.example.test' })
+    await store.save(next)
+    const reloaded = new ConfigStore(file)
+    assert.equal((await reloaded.load()).pushKey, 'persisted-key')
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).endpoint, 'https://push.example.test')
+
+    await writeFile(file, '{ not-json', 'utf8')
+    const broken = new ConfigStore(file)
+    assert.equal((await broken.load()).pushKey, '')
+    assert.match(broken.loadWarning, /Could not read|invalid/)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('settings migrate from the legacy package directory without replacing newer settings', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-pushme-migrate-'))
+  try {
+    const current = join(directory, 'pushme', 'config.json')
+    const legacy = join(directory, 'pushme-notify', 'config.json')
+    await mkdir(dirname(legacy), { recursive: true })
+    const oldConfig = applyConfigPatch(defaultConfig(), {
+      pushKey: 'legacy-key',
+      endpoint: 'https://legacy.example.test',
+    })
+    await writeFile(legacy, JSON.stringify(oldConfig), { encoding: 'utf8', mode: 0o600 })
+
+    const migrating = new ConfigStore(current, legacy)
+    const loaded = await migrating.load()
+    assert.equal(loaded.pushKey, 'legacy-key')
+    assert.equal(loaded.endpoint, 'https://legacy.example.test')
+    assert.equal(migrating.migratedFrom, legacy)
+    assert.equal(migrating.loadWarning, null)
+    assert.equal(JSON.parse(await readFile(current, 'utf8')).pushKey, 'legacy-key')
+    await assert.rejects(readFile(legacy, 'utf8'), { code: 'ENOENT' })
+
+    const reloaded = new ConfigStore(current, legacy)
+    assert.equal((await reloaded.load()).pushKey, 'legacy-key')
+    assert.equal(reloaded.migratedFrom, null)
+
+    await mkdir(dirname(legacy), { recursive: true })
+    await writeFile(legacy, JSON.stringify({ ...oldConfig, pushKey: 'stale-key' }), 'utf8')
+    const preferred = new ConfigStore(current, legacy)
+    assert.equal((await preferred.load()).pushKey, 'legacy-key')
+    assert.equal(preferred.migratedFrom, null)
+    assert.equal(JSON.parse(await readFile(legacy, 'utf8')).pushKey, 'stale-key')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('format helpers bound untrusted text and add money without float rounding', () => {
+  assert.equal(cleanDetail(' a\n\tb\u0000c ', 100), 'a b c')
+  assert.equal(cleanDetail('abcdefghij', 6), 'abcde…')
+  assert.equal(shortSession('1234567890abcdef'), '12345678')
+  assert.equal(addDecimals(['0.10', '0.20']), '0.30')
+  assert.equal(addDecimals(['1.005', '2.1']), '3.105')
+  assert.equal(addDecimals(['-1.20', '0.20']), '-1.00')
+  assert.equal(addDecimals(['bad']), '0.00')
+})
+
+test('all native notification nodes have bounded text and markdown forms', () => {
+  const cases = [
+    ['approval', { tool: 'shell\nrm', reason: 'confirm', sessionId: 'session-1234567890' }],
+    ['question', { sessionId: 'session-1234567890' }],
+    ['started', { sessionId: 'session-1234567890' }],
+    ['completed', { sessionId: 'session-1234567890' }],
+    ['failed', { error: 'boom\nsecret details', sessionId: 'session-1234567890' }],
+    ['aborted', { reason: 'user', sessionId: 'session-1234567890' }],
+    ['blocked', { sessionId: 'session-1234567890' }],
+    ['maxTokens', { sessionId: 'session-1234567890' }],
+    ['toolFailed', { tool: 'web', error: 'timeout', sessionId: 'session-1234567890' }],
+  ]
+  for (const [kind, detail] of cases) {
+    const text = buildNotification(kind, detail, 'text')
+    assert.equal(text.type, 'text')
+    assert.match(text.title, /^\[[wsif]\] DSH /)
+    assert.match(text.content, /^DeepSeek Harness\n状态：/)
+    assert.equal(text.content.includes('\nboom\n'), false)
+    const markdown = buildNotification(kind, detail, 'markdown')
+    assert.equal(markdown.type, 'markdown')
+    assert.match(markdown.content, /^\*\*DeepSeek Harness\*\*\n/)
+    assert.match(markdown.content, /\n- \*\*状态\*\*：/)
+  }
+  assert.match(buildNotification('approval', cases[0][1]).content, /工具：shell rm/)
+  assert.match(buildNotification('aborted', cases[5][1]).content, /原因：用户取消/)
+  assert.throws(() => buildNotification('unknown', {}), RangeError)
+  assert.throws(() => buildNotification('completed', {}, 'html'), RangeError)
+})
+
+test('token messages serialize all five PushMe data formats', () => {
+  const snapshot = {
+    sessionId: 'session-1234567890', uncachedInput: 100, output: 20, cacheRead: 30, cacheWrite: 0,
+    total: 150, updatedAt: 1_800_000_000_000,
+  }
+  const history = [{ value: 100 }, { value: 120 }]
+  assert.deepEqual(buildTokenMessage('data', snapshot, history, 3), { title: 'DSH Token 消耗', content: '150', type: 'data' })
+  const markdown = buildTokenMessage('markdata', snapshot, history, 3)
+  assert.match(markdown.content, /累计 Token\*\*：150/)
+  assert.match(markdown.content, /未缓存输入：100/)
+  assert.match(markdown.content, /输出：20/)
+  assert.match(markdown.content, /缓存读取：30/)
+  assert.match(markdown.content, /会话：session-/)
+  assert.equal(buildTokenMessage('chart', snapshot, history, 3).content, 'line|3::100,120,150')
+  const option = JSON.parse(buildTokenMessage('echarts', snapshot, history, 3).content)
+  assert.equal(option.animation, false)
+  assert.equal(option.series[0].type, 'line')
+  assert.deepEqual(option.series[0].data, [100, 120, 150])
+  const svg = buildTokenMessage('svg', snapshot, history, 3)
+  assert.match(svg.content, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/)
+  assert.match(svg.content, />150</)
+  assert.match(svg.content, /<polyline/)
+  assert.throws(() => buildTokenMessage('chart', snapshot, history, 1), RangeError)
+  assert.throws(() => buildTokenMessage('chart', snapshot, history, 61), RangeError)
+  assert.throws(() => buildTokenMessage('chart', { total: NaN }, history, 3), RangeError)
+  assert.throws(() => buildTokenMessage('xml', snapshot, history, 3), RangeError)
+})
+
+test('wallet normalization merges currencies by decimal strings and prefers CNY', () => {
+  const now = 1_800_000_000_000
+  const wallet = normalizeBalance(
+    [{ currency: 'USD', balance: '2.50' }, { currency: 'cny', balance: '10.10' }, { currency: 'CNY', balance: '0.05' }],
+    [{ currency: 'CNY', balance: '0.20' }, { currency: 'USD', balance: '1.00' }, { currency: 'bad', balance: 'x' }],
+    now,
+  )
+  assert.deepEqual(wallet, { currency: 'CNY', total: '10.35', toppedUp: '10.15', bonus: '0.20', updatedAt: now })
+  assert.equal(normalizeBalance([], [], now), null)
+  assert.equal(normalizeBalance([{ currency: 'USD', balance: '3' }], [], now).total, '3.00')
+})
+
+test('balance messages use official wallet snapshots in all formats', () => {
+  const snapshot = { currency: 'CNY', total: '10.35', toppedUp: '10.15', bonus: '0.20', updatedAt: 1_800_000_000_000 }
+  const history = [{ value: 12.35 }]
+  assert.equal(buildBalanceMessage('data', snapshot, history, 4).content, '10.35')
+  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /可用余额\*\*：¥10.35/)
+  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /充值余额：¥10.15/)
+  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /赠金余额：¥0.20/)
+  assert.equal(buildBalanceMessage('chart', snapshot, history, 4).content, 'line|4::12.35,10.35')
+  assert.deepEqual(JSON.parse(buildBalanceMessage('echarts', snapshot, history, 4).content).series[0].data, [12.35, 10.35])
+  const svg = buildBalanceMessage('svg', snapshot, history, 4).content
+  assert.match(svg, />¥10\.35</)
+  assert.match(svg, /<polyline/)
+  assert.throws(() => buildBalanceMessage('chart', { total: null }, history, 4), RangeError)
+})

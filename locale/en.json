@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PushMe Notifications",
+    "description": "Send DeepSeek Harness approvals, task states, token usage, and official account balances to PushMe."
+  }
+}
