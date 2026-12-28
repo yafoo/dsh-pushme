@@ -73,6 +73,7 @@ function createEngine(config, options = {}) {
     },
     getAccount: () => options.account || null,
     getVersion: () => '0.3.0-test',
+    getSessionTitle: options.getSessionTitle,
     now: () => timers.now,
     setTimer: timers.setTimer,
     clearTimer: timers.clearTimer,
@@ -274,9 +275,11 @@ test('notifications follow native DSH events, deduplicate sequence numbers and h
     },
     data: { tokens: { enabled: false }, balance: { enabled: false } },
   })
-  const { engine, sent } = createEngine(config)
+  const { engine, sent } = createEngine(config, {
+    getSessionTitle: (_id, session) => session?.title || '',
+  })
   engine.start()
-  const session = { id: 'session-1234567890' }
+  const session = { id: 'session-1234567890', title: '排查登录超时' }
   const emit = (seq, type, data = {}) => engine.handleSessionEvent(session, { seq, type, data })
   emit(1, 'turn/start')
   emit(2, 'turn/end', { reason: { kind: 'completed' } })
@@ -307,6 +310,55 @@ test('notifications follow native DSH events, deduplicate sequence numbers and h
   assert.match(sent[6].message.content, /工具：shell/)
   assert.match(sent[7].message.content, /错误：exit code 1/)
   assert.ok(sent.every(entry => !entry.message.content.includes('1234567890')))
+  assert.ok(sent.every(entry => entry.message.content.includes('会话：排查登录超时')))
+  engine.dispose()
+})
+
+test('session notifications prefer the live title, sanitize it and fall back to the short id', async () => {
+  const config = configure({
+    notifications: {
+      approval: false, question: false, started: false, completed: true, failed: false,
+      aborted: false, blocked: false, maxTokens: false, toolFailed: false,
+    },
+    data: { tokens: { enabled: false }, balance: { enabled: false } },
+  })
+  let title = '修复\n登录页面'
+  let failLookup = false
+  let seenSession
+  const { engine, sent } = createEngine(config, {
+    getSessionTitle: (_id, session) => {
+      seenSession = session
+      if (failLookup) throw new Error('title unavailable')
+      return title
+    },
+  })
+  engine.start()
+  const session = { id: 'session-title-1234567890' }
+  const complete = seq => engine.handleSessionEvent(session, {
+    seq, type: 'turn/end', data: { reason: { kind: 'completed' } },
+  })
+  complete(1)
+  await settle()
+  assert.equal(seenSession, session)
+  assert.match(sent[0].message.content, /会话：修复 登录页面/)
+  assert.ok(!sent[0].message.content.includes('session-title'))
+
+  title = `很长的标题${'甲'.repeat(100)}`
+  complete(2)
+  await settle()
+  assert.match(sent[1].message.content, /会话：很长的标题甲+…$/)
+  assert.ok(!sent[1].message.content.includes('甲'.repeat(85)), 'title is bounded before rendering')
+
+  title = ''
+  complete(3)
+  await settle()
+  assert.match(sent[2].message.content, /会话：session-.*$/)
+  assert.ok(!sent[2].message.content.includes('session-title-1234567890'))
+
+  failLookup = true
+  complete(4)
+  await settle()
+  assert.match(sent[3].message.content, /会话：session-.*$/, 'a title lookup error never suppresses the notification')
   engine.dispose()
 })
 
@@ -336,11 +388,13 @@ test('approval-intent user questions notify once, delegate nothing themselves an
     },
     data: { tokens: { enabled: false }, balance: { enabled: false } },
   })
-  const { engine, sent } = createEngine(config)
+  const { engine, sent } = createEngine(config, {
+    getSessionTitle: (_id, session) => session?.title || '',
+  })
   engine.start()
-  const session = { id: 'session-permission-123456' }
+  const session = { id: 'session-permission-123456', title: '授权电脑操作' }
   const request = {
-    agent: session,
+    agent: { id: session.id, session },
     wait: { callId: 'permission-1', timed: true },
     questions: [{
       id: 'access',
@@ -366,6 +420,7 @@ test('approval-intent user questions notify once, delegate nothing themselves an
   assert.equal(sent[0].message.title, '[w] DSH 需要确认')
   assert.match(sent[0].message.content, /工具：电脑操作/)
   assert.match(sent[0].message.content, /原因：允许此代理操作这台电脑上的应用吗？/)
+  assert.match(sent[0].message.content, /会话：授权电脑操作/)
   assert.ok(!sent[0].message.content.includes('permission-123456'))
   engine.dispose()
 })
@@ -385,7 +440,7 @@ test('manual usage push sends only one bare-numeric chart, ignores text format a
     events: [{
       type: 'assistant/message',
       time: START,
-      data: { turn: 1, step: 1, usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 3000, cacheWriteTokens: 50 } },
+      data: { turn: 1, step: 1, usage: { inputTokens: 1_000_000, outputTokens: 200_000, cacheReadTokens: 3_000_000, cacheWriteTokens: 50_000 } },
     }],
   }], { now: START })
   summary.coverage = { total: 1, scanned: 1, failed: 0, partial: false }
@@ -394,9 +449,9 @@ test('manual usage push sends only one bare-numeric chart, ignores text format a
   assert.deepEqual(sent[0].message, {
     type: 'chart',
     title: '[i] DSH Token 今日消耗',
-    content: `bar|30::4250|${usageDayLabel(summary.computedAt)}`,
+    content: `bar|30::4|${usageDayLabel(summary.computedAt)}`,
   })
-  assert.equal(sent[0].message.content.split('|')[1].split('::')[1], '4250', 'whole Tokens are sent as an integer, without decimals or a unit')
+  assert.equal(sent[0].message.content.split('|')[1].split('::')[1], '4', 'millions of Tokens are rounded to a bare integer, without decimals or a unit')
   assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChart'])
   assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
 
@@ -439,7 +494,7 @@ const summaryOnly = () => configure({
 test('automatic usage sends one chart on change, stays silent for unchanged totals and restores delivery state across restart', async () => {
   const config = summaryOnly()
   let scans = 0
-  let current = usageSummaryAt(START, 100)
+  let current = usageSummaryAt(START, 600_000)
   const saves = []
   const { engine, timers, sent } = createEngine(config, {
     collectUsageSummary: async () => { scans += 1; return current },
@@ -454,7 +509,7 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(sent.length, 1, 'automatic usage sends only the chart data message')
   assert.equal(sent[0].message.type, 'chart')
   assert.equal(sent[0].message.title, '[i] DSH Token 今日消耗')
-  assert.equal(sent[0].message.content, `bar|30::100|${usageDayLabel(START)}`)
+  assert.equal(sent[0].message.content, `bar|30::1|${usageDayLabel(START)}`)
   assert.equal(engine.getStatus().usageSummary.lastSentAt, START)
   assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChartAuto'])
   assert.equal(timers.nextAt(), START + 60_000)
@@ -464,11 +519,11 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(sent.length, 1, 'an unchanged total is not pushed again')
   assert.equal(timers.nextAt(), START + 120_000)
 
-  current = usageSummaryAt(timers.now, 250)
+  current = usageSummaryAt(timers.now, 2_500_000)
   await timers.advanceNext()
   assert.equal(scans, 3)
   assert.equal(sent.length, 2)
-  assert.equal(sent[1].message.content, `bar|30::250|${usageDayLabel(START)}`)
+  assert.equal(sent[1].message.content, `bar|30::3|${usageDayLabel(START)}`)
   const persisted = saves.at(-1)
   assert.equal(persisted.lastSentAt, START + 120_000)
   assert.equal(typeof persisted.lastDeliveredSignature, 'string')
@@ -488,13 +543,13 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(restartedScans, 1)
   assert.equal(restarted.sent.length, 0, 'same totals after restart are not duplicated')
 
-  current = usageSummaryAt(new Date(2027, 0, 16, 0, 1).getTime(), 250)
+  current = usageSummaryAt(new Date(2027, 0, 16, 0, 1).getTime(), 2_500_000)
   restarted.timers.now = current.computedAt
   await restarted.timers.advanceNext()
   assert.equal(restartedScans, 2)
   assert.equal(restarted.sent.length, 1, 'a new day pushes a new January 16 bar even when the numeric total is unchanged')
   assert.equal(restarted.sent[0].message.type, 'chart')
-  assert.equal(restarted.sent[0].message.content, 'bar|30::250|16')
+  assert.equal(restarted.sent[0].message.content, 'bar|30::3|16')
   restarted.engine.dispose()
 })
 

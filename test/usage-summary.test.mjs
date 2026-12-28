@@ -114,12 +114,12 @@ test('summary counts only today, attributes retries to event time and never doub
   assert.equal(summarizeSessionLogs([], { now }).periods[0].tokens.total, 0)
 })
 
-test('collect reads every logical session, reports partial failures and builds one whole-Token chart message', async () => {
+test('collect reads every logical session, reports partial failures and builds one rounded-million chart message', async () => {
   const now = new Date(2026, 11, 27, 12).getTime()
   const today = new Date(2026, 11, 27, 10).getTime()
   const logs = {
-    a: { events: [message(today, 1, 1, rawUsage(1200, 300, 2000, 100))] },
-    b: { events: [message(today, 1, 1, rawUsage(50, 10))] },
+    a: { events: [message(today, 1, 1, rawUsage(1_200_000, 300_000, 2_000_000, 100_000))] },
+    b: { events: [message(today, 1, 1, rawUsage(50_000, 10_000))] },
     c: { events: [] },
   }
   const ids = []
@@ -138,32 +138,37 @@ test('collect reads every logical session, reports partial failures and builds o
   assert.deepEqual(ids, ['a', 'b', 'c'])
   assert.deepEqual(summary.coverage, { total: 3, scanned: 2, failed: 1, partial: true })
   assert.equal(summary.periods.length, 1)
-  assert.equal(summary.periods[0].tokens.total, 3660)
+  assert.equal(summary.periods[0].tokens.total, 3_660_000)
 
-  logs.c = { events: [message(today, 1, 1, rawUsage(9, 1))] }
+  logs.c = { events: [message(today, 1, 1, rawUsage(9_000, 1_000))] }
   damaged = false
   const complete = await collectUsageSummary(query, { now })
   assert.equal(complete.coverage.partial, false)
   assert.equal(complete.coverage.total, 3)
+  assert.equal(complete.periods[0].tokens.total, 3_670_000)
   const chart = buildTodayUsageChartMessage(complete)
   const label = String(new Date(complete.computedAt).getDate()).padStart(2, '0')
   assert.deepEqual(chart, {
     title: '[i] DSH Token 今日消耗',
-    content: `bar|30::3670|${label}`,
+    content: `bar|30::4|${label}`,
     type: 'chart',
   })
   assert.equal(chart.type, 'chart', 'automatic usage is a chart data message, never a text/markdown digest')
   assert.equal(USAGE_TODAY_CHART_POINTS, 30)
   assert.equal(chart.title, USAGE_TODAY_CHART_TITLE)
-  assert.match(chart.content.split('|')[2], /^\d+$/, 'the plotted value is a whole Token count with no decimal point or unit suffix')
+  assert.match(chart.content.split('|')[2], /^\d+$/, 'the plotted value is a rounded integer in millions with no decimal point or unit suffix')
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2026, 11, 28, 0, 1).getTime() }).content,
-    'bar|30::3670|28', 'a new local day uses a new two-digit label with the same fixed chart title')
+    'bar|30::4|28', 'a new local day uses a new two-digit label with the same fixed chart title')
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2027, 0, 1, 0, 1).getTime() }).content,
-    'bar|30::3670|01')
-  assert.equal(buildTodayUsageChartMessage({
-    computedAt: now,
-    periods: [{ key: 'today', tokens: { total: 1_234_567 } }],
-  }).content, `bar|30::1234567|${label}`, 'millions of Tokens stay an integer Token count without a decimal point')
+    'bar|30::4|01')
+  const rounded = total => buildTodayUsageChartMessage({
+    computedAt: now, periods: [{ key: 'today', tokens: { total } }],
+  }).content
+  assert.equal(rounded(499_999), `bar|30::0|${label}`, 'below half a million rounds down')
+  assert.equal(rounded(500_000), `bar|30::1|${label}`, 'half a million rounds up')
+  assert.equal(rounded(1_234_567), `bar|30::1|${label}`, '1.23M becomes the integer 1')
+  assert.equal(rounded(1_500_000), `bar|30::2|${label}`, '1.5M rounds to 2')
+  assert.equal(rounded(12_500_000), `bar|30::13|${label}`, '12.5M rounds to 13')
   assert.equal(buildTodayUsageChartMessage({ computedAt: now, periods: [{ key: 'today', tokens: { total: 0 } }] }).content,
     `bar|30::0|${label}`, 'zero is a valid measured total')
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, periods: [] }), /缺少有效的今日总量/)
