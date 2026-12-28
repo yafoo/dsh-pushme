@@ -8,11 +8,14 @@ import {
   ConfigError,
   ConfigStore,
   DEFAULT_ENDPOINT,
+  DEFAULT_GROUP,
+  MAX_GROUP_LENGTH,
   applyConfigPatch,
   configPath,
   defaultConfig,
   legacyConfigPath,
   normalizeEndpoint,
+  normalizeGroup,
   publicConfig,
   pushUrl,
 } from '../lib/config.js'
@@ -34,6 +37,8 @@ test('defaults: official endpoint, empty key, safe notification and data choices
   assert.equal(config.enabled, true)
   assert.equal(pushUrl(config.endpoint), 'https://push.i-i.me')
   assert.equal(pushUrl(''), DEFAULT_ENDPOINT)
+  assert.equal(config.group, DEFAULT_GROUP)
+  assert.equal(config.group, 'DSH')
   assert.deepEqual(
     Object.entries(config.notifications).filter(([, on]) => on).map(([name]) => name).sort(),
     ['approval', 'blocked', 'completed', 'failed', 'maxTokens', 'question'].sort(),
@@ -83,10 +88,32 @@ test('patch validation: empty key preserves, explicit clear removes, key is neve
   assert.equal(JSON.stringify(pub).includes(secret), false)
   assert.equal(JSON.stringify(pub).includes('1234'), false)
   assert.equal(publicConfig(cleared).pushKeySet, false)
+  assert.equal(pub.group, 'DSH')
 
   assert.throws(() => applyConfigPatch(saved, { pushKey: 'new', clearKey: true }), ConfigError)
   assert.throws(() => applyConfigPatch(saved, { pushKey: 'bad\nkey' }), ConfigError)
   assert.throws(() => applyConfigPatch(saved, { enabled: 'yes' }), ConfigError)
+})
+
+test('PushMe group defaults to DSH, trims valid names and keeps an explicit empty value', () => {
+  assert.equal(normalizeGroup('  运营  '), '运营')
+  assert.equal(normalizeGroup(''), '')
+  assert.equal(normalizeGroup('a'.repeat(MAX_GROUP_LENGTH)), 'a'.repeat(MAX_GROUP_LENGTH))
+  const custom = applyConfigPatch(defaultConfig(), { group: '  运营  ' })
+  assert.equal(custom.group, '运营')
+  assert.equal(publicConfig(custom).group, '运营')
+  assert.equal(applyConfigPatch(custom, {}).group, '运营')
+  assert.equal(applyConfigPatch(custom, { group: '' }).group, '')
+  // A config saved before groups existed picks up the new default.
+  const legacy = defaultConfig()
+  delete legacy.group
+  assert.equal(applyConfigPatch(legacy, {}).group, 'DSH')
+  for (const bad of ['bad[group', 'bad]group', 'bad!group', 'bad\ngroup', 'a'.repeat(MAX_GROUP_LENGTH + 1), 7, null]) {
+    assert.throws(() => normalizeGroup(bad), ConfigError, String(bad))
+  }
+  for (const bad of ['bad[group', 'bad]group', 'bad!group']) {
+    assert.throws(() => applyConfigPatch(defaultConfig(), { group: bad }), ConfigError, bad)
+  }
 })
 
 test('patch validation enforces update-frequency, points and format limits', () => {

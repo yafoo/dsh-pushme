@@ -241,6 +241,7 @@ window.__ModuleLoader__.load({
         clearKey: false,
         keySet: config.pushKeySet,
         endpoint: config.endpoint,
+        group: config.group ?? 'DSH',
         notificationType: config.notificationType,
         notifications: { ...config.notifications },
         data: {
@@ -277,6 +278,7 @@ window.__ModuleLoader__.load({
       const patch = {
         enabled: Boolean(draft.enabled),
         endpoint: draft.endpoint,
+        group: draft.group,
         notificationType: draft.notificationType,
         notifications: {},
         data,
@@ -685,6 +687,17 @@ window.__ModuleLoader__.load({
             }),
             h('p', { style: S.helper }, '留空代表使用 PushMe 官方地址 https://push.i-i.me。使用自建服务时填写 HTTP(S) 根地址，不要包含用户名、查询参数或 #片段。'),
             h('p', { style: S.helper }, '当前生效地址：' + savedConfig.effectiveEndpoint),
+          ),
+          h('label', { style: S.field },
+            h('span', { style: S.fieldLabel }, 'PushMe 分组'),
+            h('input', {
+              type: 'text', name: 'pushme-group', maxLength: 64, autoComplete: 'off', spellCheck: false,
+              value: draft.group, disabled: locked, placeholder: 'DSH',
+              style: { ...S.input, ...(locked ? S.dim : {}) },
+              onChange: event => edit(previous => ({ ...previous, group: event.target.value })),
+            }),
+            h('p', { style: S.helper }, '本插件发出的所有消息默认归入此分组；留空则不分组。PushMe 客户端会按分组归类消息，消息类型和内容不变。'),
+            h('p', { style: S.helper }, '分组名最多 64 个字符，不能包含 [、]、! 或控制字符。调用方在标题中写明了 PushMe 分组标记时，会保留该标记，不再追加这里的默认分组。'),
           ),
           h('label', { style: S.field },
             h('span', { style: S.fieldLabel }, '通知消息格式'),

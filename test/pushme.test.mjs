@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import test from 'node:test'
 
 import { applyConfigPatch, defaultConfig } from '../lib/config.js'
-import { redact, sendPushme } from '../lib/pushme.js'
+import { applyGroupToTitle, redact, sendPushme } from '../lib/pushme.js'
 
 function configured(overrides = {}) {
   return applyConfigPatch(defaultConfig(), { enabled: true, pushKey: 'local-test-key', ...overrides })
@@ -73,7 +73,7 @@ test('a PushMe message posts the form directly to the configured service root', 
     assert.equal(request.headers.accept, 'text/plain')
     const form = new URLSearchParams(request.body)
     assert.equal(form.get('push_key'), 'local-test-key')
-    assert.equal(form.get('title'), 'Token trend')
+    assert.equal(form.get('title'), 'Token trend[#DSH]')
     assert.equal(form.get('content'), 'line|3::100,200,300')
     assert.equal(form.get('type'), 'chart')
     assert.equal(request.headers.authorization, undefined)
@@ -108,4 +108,43 @@ test('redirects are not followed and network failures map to a redacted stable e
     assert.equal(requests[0].url, '/redirect')
   })
   assert.equal(redact('token local-test-key and push_key=local-test-key', 'local-test-key'), 'token [redacted] and push_key=[redacted]')
+})
+
+test('PushMe grouping is appended without breaking theme markers and respects explicit groups', async () => {
+  await withServer(async ({ base, requests }) => {
+    await sendPushme(configured({ endpoint: `${base}/prefix`, group: '  运营  ' }), {
+      type: 'svg', title: '[w] DSH 需要确认', content: '<svg></svg>',
+    })
+    const custom = new URLSearchParams(requests[0].body)
+    assert.equal(custom.get('title'), '[w] DSH 需要确认[#运营]')
+    assert.equal(custom.get('type'), 'svg')
+    assert.equal(custom.get('content'), '<svg></svg>')
+
+    await sendPushme(configured({ endpoint: `${base}/prefix`, group: '' }), {
+      type: 'text', title: '[w] DSH 原样标题', content: '正文',
+    })
+    assert.equal(new URLSearchParams(requests[1].body).get('title'), '[w] DSH 原样标题')
+  })
+  assert.equal(applyGroupToTitle('[w]hello[#Ops!😀]', 'DSH'), '[w]hello[#Ops!😀]')
+  assert.equal(applyGroupToTitle('[i] chart[#Ops]', 'DSH'), '[i] chart[#Ops]')
+  assert.equal(applyGroupToTitle('', 'DSH'), '[#DSH]')
+  const long = applyGroupToTitle('x'.repeat(300), '运营')
+  assert.equal(long.length, 256)
+  assert.ok(long.endsWith('[#运营]'))
+})
+
+test('invalid PushMe groups fail before any request is made', async () => {
+  let calls = 0
+  const fetchImpl = async () => { calls += 1; throw new Error('must not be called') }
+  const config = { ...configured(), group: 'bad]group' }
+  await assert.rejects(
+    sendPushme(config, { type: 'text', title: 'title', content: 'content' }, { fetchImpl }),
+    error => error.code === 'BAD_GROUP',
+  )
+  assert.equal(calls, 0)
+  await assert.rejects(
+    sendPushme(configured({ group: 'DSH' }), { type: 'text', title: '', content: '' }, { fetchImpl }),
+    error => error.code === 'EMPTY',
+  )
+  assert.equal(calls, 0)
 })

@@ -604,3 +604,56 @@ test('generic custom send accepts PushMe message types, validates input and hono
   assert.equal((await noKey.engine.sendCustom({ content: 'hello' })).code, 'NO_KEY')
   assert.equal(noKey.sent.length, 0)
 })
+
+test('changing the PushMe group resets delivery state and sends current data to the new group', async () => {
+  const config = tokenOnly({ group: 'DSH' })
+  const { engine, timers, sent } = createEngine(config)
+  engine.start()
+  engine.updateTokenUsage('session-A', { uncachedInputTokens: 100, outputTokens: 20 })
+  await timers.advanceNext()
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].cfg.group, 'DSH')
+  assert.equal(engine.token.history.length, 1)
+
+  const next = applyConfigPatch(config, { group: '运营' })
+  engine.updateConfig(engine.config, next)
+  assert.equal(engine.token.lastDeliveredSignature, null)
+  assert.equal(engine.token.history.length, 0)
+  assert.equal(timers.nextAt(), START, 'current usage is eligible immediately in the new group')
+  await timers.advanceNext()
+  assert.equal(sent.length, 2)
+  assert.equal(sent[1].cfg.group, '运营')
+  assert.equal(sent[1].message.title, 'DSH Token 消耗', 'transport, not the engine, adds the title marker')
+  assert.equal(engine.token.history.length, 1)
+
+  const same = applyConfigPatch(next, { group: '  运营  ' })
+  engine.updateConfig(engine.config, same)
+  assert.equal(engine.token.lastDeliveredSignature !== null, true)
+  assert.equal(engine.token.history.length, 1, 'normalizing to the same group is not a destination change')
+  engine.dispose()
+})
+
+test('summary and balance delivery signatures include the configured group', () => {
+  const config = summaryOnly()
+  const { engine } = createEngine(config)
+  const summary = usageSummaryAt(START, 100)
+  engine.token.snapshot = {
+    sessionId: 's1', total: 150, uncachedInput: 100, output: 20, cacheRead: 30, cacheWrite: 0,
+  }
+  engine.balance.snapshot = { currency: 'CNY', total: '10.00', toppedUp: '8.00', bonus: '2.00' }
+  const before = {
+    summary: engine._summarySignature(summary),
+    chart: engine._summaryMessageSignature({ type: 'chart', title: '今日', content: 'bar|30::100|28' }),
+    fingerprint: engine._summaryFingerprint(),
+    token: engine._tokenDesiredSignature(),
+    balance: engine._balanceDesiredSignature(),
+  }
+  const changed = applyConfigPatch(config, { group: '运营' })
+  engine.updateConfig(engine.config, changed)
+  assert.notEqual(engine._summarySignature(summary), before.summary)
+  assert.notEqual(engine._summaryMessageSignature({ type: 'chart', title: '今日', content: 'bar|30::100|28' }), before.chart)
+  assert.notEqual(engine._summaryFingerprint(), before.fingerprint)
+  assert.notEqual(engine._tokenDesiredSignature(), before.token)
+  assert.notEqual(engine._balanceDesiredSignature(), before.balance)
+  engine.dispose()
+})
