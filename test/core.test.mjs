@@ -27,7 +27,9 @@ import {
   buildTokenMessage,
   cleanDetail,
   formatMoney,
+  formatTokens,
   shortSession,
+  tokenMillions,
 } from '../lib/format.js'
 
 test('defaults: official endpoint, empty key, safe notification and data choices', () => {
@@ -252,31 +254,34 @@ test('all native notification nodes have bounded text and markdown forms', () =>
   assert.throws(() => buildNotification('completed', {}, 'html'), RangeError)
 })
 
-test('token messages serialize all five PushMe data formats', () => {
+test('token messages use M for display and bare numeric values for PushMe data formats', () => {
   const snapshot = {
     sessionId: 'session-1234567890', uncachedInput: 100, output: 20, cacheRead: 30, cacheWrite: 0,
     total: 150, updatedAt: 1_800_000_000_000,
   }
   const history = [{ value: 100 }, { value: 120 }]
-  assert.deepEqual(buildTokenMessage('data', snapshot, history, 3), { title: 'DSH Token 消耗', content: '150', type: 'data' })
+  assert.deepEqual(buildTokenMessage('data', snapshot, history, 3), { title: 'DSH Token 消耗', content: '0.00015', type: 'data' })
   const markdown = buildTokenMessage('markdata', snapshot, history, 3)
-  assert.match(markdown.content, /累计 Token\*\*：150/)
-  assert.match(markdown.content, /未缓存输入：100/)
-  assert.match(markdown.content, /输出：20/)
-  assert.match(markdown.content, /缓存读取：30/)
+  assert.match(markdown.content, /累计 Token\*\*：0\.00015M/)
+  assert.match(markdown.content, /未缓存输入：0\.0001M/)
+  assert.match(markdown.content, /输出：0\.00002M/)
+  assert.match(markdown.content, /缓存读取：0\.00003M/)
   assert.match(markdown.content, /会话：session-/)
   const tokenLines = markdown.content.split('\n')
   assert.equal(tokenLines.length, 7)
   assert.ok(tokenLines.slice(0, -1).every(line => line.startsWith('> ') && line.endsWith('  ')))
   assert.equal(tokenLines.at(-1).endsWith(' '), false)
-  assert.equal(buildTokenMessage('chart', snapshot, history, 3).content, 'line|3::100,120,150')
+  const chart = buildTokenMessage('chart', snapshot, history, 3)
+  assert.equal(chart.content, 'line|3::0.0001,0.00012,0.00015')
+  assert.equal(/[a-zA-Z]/.test(chart.content.split('::')[1]), false, 'chart values carry no unit suffix')
   const option = JSON.parse(buildTokenMessage('echarts', snapshot, history, 3).content)
   assert.equal(option.animation, false)
   assert.equal(option.series[0].type, 'line')
-  assert.deepEqual(option.series[0].data, [100, 120, 150])
+  assert.deepEqual(option.series[0].data, [0.0001, 0.00012, 0.00015])
+  assert.equal(option.title.subtext, '累计 0.00015M')
   const svg = buildTokenMessage('svg', snapshot, history, 3)
   assert.match(svg.content, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/)
-  assert.match(svg.content, />150</)
+  assert.match(svg.content, />0\.00015M</)
   assert.match(svg.content, /<polyline/)
   const sparkline = /<polyline points="([^"]+)"/.exec(svg.content)
   const sparklineY = sparkline[1].trim().split(/\s+/).map(pair => Number(pair.split(',')[1]))
@@ -286,6 +291,20 @@ test('token messages serialize all five PushMe data formats', () => {
   assert.throws(() => buildTokenMessage('chart', snapshot, history, 61), RangeError)
   assert.throws(() => buildTokenMessage('chart', { total: NaN }, history, 3), RangeError)
   assert.throws(() => buildTokenMessage('xml', snapshot, history, 3), RangeError)
+})
+
+test('Token display keeps precision below one million and rounds M consistently', () => {
+  assert.equal(formatTokens(0), '0M')
+  assert.equal(formatTokens(1), '0.000001M')
+  assert.equal(formatTokens(150), '0.00015M')
+  assert.equal(formatTokens(999_999), '0.999999M')
+  assert.equal(formatTokens(1_000_000), '1M')
+  assert.equal(formatTokens(1_500_000), '1.5M')
+  assert.equal(formatTokens(1_234_567), '1.23M')
+  assert.equal(formatTokens(12_350_000), '12.35M')
+  assert.equal(formatTokens(123_456_789), '123.46M')
+  assert.equal(formatTokens(1_000_000_000), '1,000M')
+  assert.equal(tokenMillions(1_234_567), 1.234567)
 })
 
 test('wallet normalization merges currencies by decimal strings and prefers CNY', () => {

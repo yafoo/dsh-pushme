@@ -224,6 +224,24 @@ window.__ModuleLoader__.load({
       return Number.isFinite(number) ? number.toLocaleString('zh-CN', { maximumFractionDigits: 0 }) : '—'
     }
 
+    function formatTokens(value) {
+      const number = Number(value)
+      if (!Number.isFinite(number)) return '—'
+      const rounded = Math.round(number)
+      const abs = Math.abs(rounded)
+      let whole
+      let fraction
+      if (abs < 1_000_000) {
+        whole = '0'
+        fraction = String(abs % 1_000_000).padStart(6, '0').replace(/0+$/, '')
+      } else {
+        const hundredths = Math.floor((abs + 5_000) / 10_000)
+        whole = String(Math.floor(hundredths / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+        fraction = String(hundredths % 100).padStart(2, '0').replace(/0+$/, '')
+      }
+      return (rounded < 0 ? '-' : '') + whole + (fraction ? '.' + fraction : '') + 'M'
+    }
+
     function formatMoney(currency, value) {
       const number = Number(value)
       if (!Number.isFinite(number)) return '—'
@@ -333,12 +351,12 @@ window.__ModuleLoader__.load({
         ),
         snap
           ? h(React.Fragment, null,
-              h('div', { style: S.bigNumber }, formatInt(snap.total), h('span', { style: S.numberUnit }, 'tokens · 当前会话累计')),
+              h('div', { style: S.bigNumber }, formatTokens(snap.total), h('span', { style: S.numberUnit }, '当前会话累计')),
               h('div', { style: S.miniGrid },
-                h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatInt(snap.uncachedInput))),
-                h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatInt(snap.output))),
-                h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatInt(snap.cacheRead))),
-                h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatInt(snap.cacheWrite))),
+                h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatTokens(snap.uncachedInput))),
+                h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatTokens(snap.output))),
+                h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatTokens(snap.cacheRead))),
+                h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatTokens(snap.cacheWrite))),
               ),
             )
           : h('div', { style: S.helper }, '还没有收到 tokenUsage 更新。开始一个会话并产生用量后会显示在这里。'),
@@ -389,12 +407,12 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 } },
           (Array.isArray(summary.periods) ? summary.periods : []).map(period => h('div', { key: period.key, style: S.statusBox },
             h('div', { style: { fontSize: 12.5, fontWeight: 650 } }, period.label),
-            h('div', { style: S.bigNumber }, formatInt(period.tokens.total), h('span', { style: S.numberUnit }, 'tokens')),
+            h('div', { style: S.bigNumber }, formatTokens(period.tokens.total)),
             h('div', { style: S.miniGrid },
-              h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatInt(period.tokens.uncachedInput))),
-              h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatInt(period.tokens.output))),
-              h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatInt(period.tokens.cacheRead))),
-              h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatInt(period.tokens.cacheWrite))),
+              h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatTokens(period.tokens.uncachedInput))),
+              h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatTokens(period.tokens.output))),
+              h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatTokens(period.tokens.cacheRead))),
+              h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatTokens(period.tokens.cacheWrite))),
             ),
           )),
         ),

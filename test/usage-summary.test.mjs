@@ -150,9 +150,8 @@ test('collect reads every logical session, reports partial failures and formats 
   assert.equal(text.title, '[i] DSH Token 消耗汇总')
   assert.equal(text.type, 'text')
   assert.equal(markdown.type, 'markdown')
-  assert.match(text.content, /今日：3,670 tokens/)
-  assert.match(text.content, /缓存读取 2,000/)
-  assert.match(markdown.content, /\*\*今日\*\*：3,670 tokens/)
+  assert.match(text.content, /今日：0\.00367M（未缓存输入 0\.001259M · 缓存读取 0\.002M/)
+  assert.match(markdown.content, /\*\*今日\*\*：0\.00367M/)
   assert.match(markdown.content, /^统计时间：/m)
   assert.match(markdown.content, /已读取 3 \/ 3 个会话/)
 
@@ -161,11 +160,11 @@ test('collect reads every logical session, reports partial failures and formats 
   const label = String(computed.getDate()).padStart(2, '0')
   assert.deepEqual(chart, {
     title: '[i] DSH Token 今日消耗',
-    content: `bar|30::3670|${label}`,
+    content: `bar|30::0.00367|${label}`,
     type: 'chart',
   })
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2026, 11, 28, 0, 1).getTime() }).content,
-    'bar|30::3670|28', 'a new local day uses a new two-digit label with the same fixed chart title')
+    'bar|30::0.00367|28', 'a new local day uses a new two-digit label with the same fixed chart title')
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, periods: [] }), /缺少有效的今日总量/)
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, computedAt: 'invalid' }), /缺少有效的统计时间/)
 
