@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  UsageSummaryCache,
+  USAGE_TODAY_CHART_POINTS,
+  USAGE_TODAY_CHART_TITLE,
   buildTodayUsageChartMessage,
-  buildUsageSummaryMessage,
   collectUsageSummary,
   foldTokenContributions,
   summarizeSessionLogs,
-  usagePeriodRanges,
+  usageDayRange,
 } from '../lib/usage-summary.js'
 
 const rawUsage = (input = 0, output = 0, cacheRead = 0, cacheWrite = 0) => ({
@@ -37,24 +37,21 @@ const message = (time, turn, step, usage) => ({
   data: { turn, step, usage },
 })
 
-test('usage periods use local calendar boundaries, Monday weeks and overlapping scopes', () => {
-  const ranges = usagePeriodRanges(new Date(2026, 11, 27, 12).getTime())
-  const byKey = Object.fromEntries(ranges.map(range => [range.key, range]))
-  const at = (month, day, hour = 0) => new Date(2026, month, day, hour).getTime()
-  assert.deepEqual(ranges.map(range => range.key), [
-    'today', 'yesterday', 'dayBeforeYesterday', 'thisWeek', 'thisMonth', 'lastWeek',
-  ])
-  assert.deepEqual([byKey.today.start, byKey.today.end], [at(11, 27), at(11, 28)])
-  assert.deepEqual([byKey.yesterday.start, byKey.yesterday.end], [at(11, 26), at(11, 27)])
-  assert.deepEqual([byKey.dayBeforeYesterday.start, byKey.dayBeforeYesterday.end], [at(11, 25), at(11, 26)])
-  assert.deepEqual([byKey.thisWeek.start, byKey.thisWeek.end], [at(11, 21), at(11, 28)])
-  assert.deepEqual([byKey.lastWeek.start, byKey.lastWeek.end], [at(11, 14), at(11, 21)])
-  assert.deepEqual([byKey.thisMonth.start, byKey.thisMonth.end], [new Date(2026, 11, 1).getTime(), new Date(2027, 0, 1).getTime()])
+test('usage range is only the local calendar day, including year boundary', () => {
+  const noon = new Date(2026, 11, 27, 12).getTime()
+  const range = usageDayRange(noon)
+  assert.deepEqual(range, {
+    key: 'today',
+    label: '今日',
+    start: new Date(2026, 11, 27).getTime(),
+    end: new Date(2026, 11, 28).getTime(),
+  })
+  assert.equal(usageDayRange(new Date(2026, 11, 27, 23, 59, 59, 999).getTime()).start, range.start)
+  assert.equal(usageDayRange(new Date(2026, 11, 28).getTime()).start, range.end)
 
-  const newYear = Object.fromEntries(usagePeriodRanges(new Date(2026, 0, 1, 12).getTime()).map(range => [range.key, range]))
-  assert.equal(newYear.thisWeek.start, new Date(2025, 11, 29).getTime(), 'the week starts on Monday, across the year')
-  assert.equal(newYear.lastWeek.start, new Date(2025, 11, 22).getTime())
-  assert.equal(newYear.thisMonth.start, new Date(2026, 0, 1).getTime())
+  const newYearEve = usageDayRange(new Date(2026, 11, 31, 23, 59).getTime())
+  assert.equal(newYearEve.end, new Date(2027, 0, 1).getTime())
+  assert.equal(usageDayRange(newYearEve.end).start, newYearEve.end)
 })
 
 test('session fold ignores inherited history, replaces stream samples by delta and opens a new total after retry', () => {
@@ -83,13 +80,14 @@ test('session fold ignores inherited history, replaces stream samples by delta a
   assert.ok(contributions.every(item => item.time === time))
 })
 
-test('usage summary attributes replacements and retries to event time without double counting or dropping buckets', () => {
+test('summary counts only today, attributes retries to event time and never double counts or drops buckets', () => {
   const now = new Date(2026, 11, 27, 12).getTime()
   const at = (month, day, hour = 0, minute = 0, second = 0, ms = 0) => new Date(2026, month, day, hour, minute, second, ms).getTime()
   const logs = [
     { events: [
       message(at(11, 26, 23, 59, 59, 999), 1, 1, rawUsage(10, 5)),
       message(at(11, 27, 0), 2, 1, rawUsage(20, 5, 100)),
+      message(at(11, 28, 0), 3, 1, rawUsage(5000)),
     ] },
     { events: [message(at(11, 21, 10), 1, 1, rawUsage(7))] },
     { events: [message(at(11, 14), 1, 1, rawUsage(3))] },
@@ -104,17 +102,19 @@ test('usage summary attributes replacements and retries to event time without do
     ] },
   ]
   const summary = summarizeSessionLogs(logs, { now })
-  const tokens = Object.fromEntries(summary.periods.map(period => [period.key, period.tokens]))
-  assert.deepEqual(tokens.today, { uncachedInput: 180, cacheRead: 100, cacheWrite: 0, output: 17, total: 297 })
-  assert.equal(tokens.yesterday.total, 15)
-  assert.equal(tokens.dayBeforeYesterday.total, 4)
-  assert.equal(tokens.thisWeek.total, 323, 'week contains the day samples plus Monday')
-  assert.equal(tokens.lastWeek.total, 3, 'last week ends at this week Monday midnight')
-  assert.equal(tokens.thisMonth.total, 328)
-  assert.ok(summary.periods.every(period => period.tokens.total === period.tokens.uncachedInput + period.tokens.cacheRead + period.tokens.cacheWrite + period.tokens.output))
+  assert.equal(summary.periods.length, 1)
+  assert.equal(summary.periods[0].key, 'today')
+  assert.deepEqual(summary.periods[0].tokens, {
+    uncachedInput: 180, cacheRead: 100, cacheWrite: 0, output: 17, total: 297,
+  })
+  assert.equal(summary.periods[0].tokens.total, summary.periods[0].tokens.uncachedInput
+    + summary.periods[0].tokens.cacheRead + summary.periods[0].tokens.cacheWrite + summary.periods[0].tokens.output)
+  assert.equal(summarizeSessionLogs(logs, { now: at(11, 28, 12) }).periods[0].tokens.total, 5000,
+    'the same logs are re-read for the new day; nothing is carried over')
+  assert.equal(summarizeSessionLogs([], { now }).periods[0].tokens.total, 0)
 })
 
-test('collect reads every logical session, reports partial failures and formats text and markdown', async () => {
+test('collect reads every logical session, reports partial failures and builds one bare-numeric chart message', async () => {
   const now = new Date(2026, 11, 27, 12).getTime()
   const today = new Date(2026, 11, 27, 10).getTime()
   const logs = {
@@ -137,120 +137,33 @@ test('collect reads every logical session, reports partial failures and formats 
   const summary = await collectUsageSummary(query, { now })
   assert.deepEqual(ids, ['a', 'b', 'c'])
   assert.deepEqual(summary.coverage, { total: 3, scanned: 2, failed: 1, partial: true })
+  assert.equal(summary.periods.length, 1)
   assert.equal(summary.periods[0].tokens.total, 3660)
-  assert.match(buildUsageSummaryMessage(summary, 'text').content, /读取失败.*结果不完整/)
 
   logs.c = { events: [message(today, 1, 1, rawUsage(9, 1))] }
   damaged = false
   const complete = await collectUsageSummary(query, { now })
   assert.equal(complete.coverage.partial, false)
-  assert.equal(complete.periods[0].tokens.total, 3670)
-  const text = buildUsageSummaryMessage(complete, 'text')
-  const markdown = buildUsageSummaryMessage(complete, 'markdown')
-  assert.equal(text.title, '[i] DSH Token 消耗汇总')
-  assert.equal(text.type, 'text')
-  assert.equal(markdown.type, 'markdown')
-  assert.match(text.content, /今日：0\.00367M（未缓存输入 0\.001259M · 缓存读取 0\.002M/)
-  assert.match(markdown.content, /\*\*今日\*\*：0\.00367M/)
-  assert.match(markdown.content, /^统计时间：/m)
-  assert.match(markdown.content, /已读取 3 \/ 3 个会话/)
-
+  assert.equal(complete.coverage.total, 3)
   const chart = buildTodayUsageChartMessage(complete)
-  const computed = new Date(complete.computedAt)
-  const label = String(computed.getDate()).padStart(2, '0')
+  const label = String(new Date(complete.computedAt).getDate()).padStart(2, '0')
   assert.deepEqual(chart, {
     title: '[i] DSH Token 今日消耗',
     content: `bar|30::0.00367|${label}`,
     type: 'chart',
   })
+  assert.equal(chart.type, 'chart', 'automatic usage is a chart data message, never a text/markdown digest')
+  assert.equal(USAGE_TODAY_CHART_POINTS, 30)
+  assert.equal(chart.title, USAGE_TODAY_CHART_TITLE)
+  assert.match(chart.content.split('|')[2], /^\d+(?:\.\d+)?$/, 'the plotted value has no M or other unit suffix')
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2026, 11, 28, 0, 1).getTime() }).content,
     'bar|30::0.00367|28', 'a new local day uses a new two-digit label with the same fixed chart title')
+  assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2027, 0, 1, 0, 1).getTime() }).content,
+    'bar|30::0.00367|01')
+  assert.equal(buildTodayUsageChartMessage({ computedAt: now, periods: [{ key: 'today', tokens: { total: 0 } }] }).content,
+    `bar|30::0|${label}`, 'zero is a valid measured total')
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, periods: [] }), /缺少有效的今日总量/)
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, computedAt: 'invalid' }), /缺少有效的统计时间/)
 
   await assert.rejects(() => collectUsageSummary(null, { now }), error => error.code === 'USAGE_SOURCE_UNAVAILABLE')
-})
-
-test('usage cache replaces only today, keeps closed days durable and falls back to a full scan on a new day', async () => {
-  const day1 = new Date(2026, 11, 27, 12).getTime()
-  const day2 = new Date(2026, 11, 28, 0, 5).getTime()
-  const at = (month, day, hour = 0, minute = 0) => new Date(2026, month, day, hour, minute).getTime()
-  const logs = {
-    a: { events: [
-      message(at(11, 26, 10), 1, 1, rawUsage(10)),
-      message(at(11, 27, 9), 2, 1, rawUsage(20)),
-    ] },
-    b: { events: [message(at(11, 27, 10), 1, 1, rawUsage(5))] },
-  }
-  let damaged = false
-  const query = {
-    async listSessions() {
-      return Object.keys(logs).map(id => ({ header: { id } }))
-    },
-    async readSession(id) {
-      if (damaged && id === 'b') throw new Error('temporary read failure')
-      return logs[id]
-    },
-  }
-  let now = day1
-  const saves = []
-  const cache = new UsageSummaryCache({
-    getSessionQuery: () => query,
-    now: () => now,
-    save: async value => { saves.push(structuredClone(value)) },
-  })
-  const total = summary => Object.fromEntries(summary.periods.map(period => [period.key, period.tokens.total]))
-
-  const first = await cache.collect()
-  assert.deepEqual(total(first), {
-    today: 25, yesterday: 10, dayBeforeYesterday: 0,
-    thisWeek: 35, thisMonth: 35, lastWeek: 0,
-  })
-  assert.equal(saves.length, 1)
-  assert.equal(saves[0].dayKey, '2026-12-27')
-  assert.equal(saves[0].days['2026-12-26'].total, 10)
-  assert.equal(saves[0].days['2026-12-27'].total, 25)
-
-  // A closed-day bucket is served from cache during the same day. Only today
-  // is replaced, including a newly created session.
-  logs.a.events[0] = message(at(11, 26, 10), 1, 1, rawUsage(100))
-  logs.c = { events: [message(at(11, 27, 11), 1, 1, rawUsage(7))] }
-  now = day1 + 1000
-  const second = await cache.collect()
-  assert.deepEqual(total(second), {
-    today: 32, yesterday: 10, dayBeforeYesterday: 0,
-    thisWeek: 42, thisMonth: 42, lastWeek: 0,
-  })
-  assert.equal(second.coverage.total, 3)
-  assert.equal(saves.length, 2)
-  assert.equal(saves[1].days['2026-12-26'].total, 10, 'closed day was not recalculated')
-  assert.equal(saves[1].days['2026-12-27'].total, 32, 'today includes the new session')
-
-  // An incomplete scan is surfaced but never overwrites the last complete cache.
-  damaged = true
-  logs.c.events[0] = message(at(11, 27, 11), 1, 1, rawUsage(9))
-  const partial = await cache.collect()
-  assert.equal(partial.coverage.partial, true)
-  assert.equal(partial.periods[0].tokens.total, 29)
-  assert.equal(saves.length, 2)
-  assert.equal(cache.getCache().days['2026-12-27'].total, 32)
-  damaged = false
-
-  // Restarting on the same day restores the cache from disk.
-  const restored = new UsageSummaryCache({
-    getSessionQuery: () => query,
-    now: () => now,
-    initialCache: saves.at(-1),
-    save: async value => { saves.push(structuredClone(value)) },
-  })
-  assert.ok(restored.getCache())
-  logs.d = { events: [message(at(11, 28, 0, 1), 1, 1, rawUsage(11))] }
-  now = day2
-  const nextDay = await restored.collect()
-  assert.deepEqual(total(nextDay), {
-    today: 11, yesterday: 34, dayBeforeYesterday: 100,
-    thisWeek: 11, thisMonth: 145, lastWeek: 134,
-  })
-  assert.equal(saves.at(-1).dayKey, '2026-12-28')
-  assert.equal(saves.at(-1).days['2026-12-26'].total, 100, 'a new day performs a full rebuild')
 })

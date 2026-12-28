@@ -370,7 +370,7 @@ test('approval-intent user questions notify once, delegate nothing themselves an
   engine.dispose()
 })
 
-test('manual usage summary push uses saved format and key, skips node switches and refuses partial totals', async () => {
+test('manual usage push sends only one bare-numeric chart, ignores text format and node switches, and refuses partial totals', async () => {
   const config = configure({
     notificationType: 'markdown',
     notifications: {
@@ -390,20 +390,18 @@ test('manual usage summary push uses saved format and key, skips node switches a
   }], { now: START })
   summary.coverage = { total: 1, scanned: 1, failed: 0, partial: false }
   assert.deepEqual(await engine.sendUsageSummary(summary), { ok: true })
-  assert.equal(sent.length, 2)
-  assert.equal(sent[0].message.type, 'markdown')
-  assert.equal(sent[0].message.title, '[i] DSH Token 消耗汇总')
-  assert.match(sent[0].message.content, /0\.00425M/)
-  assert.match(sent[0].message.content, /未缓存输入 0\.001M · 缓存读取 0\.003M · 缓存写入 0\.00005M · 输出 0\.0002M/)
-  assert.deepEqual(sent[1].message, {
+  assert.equal(sent.length, 1, 'a manual push is one data message, never a text/markdown digest')
+  assert.deepEqual(sent[0].message, {
     type: 'chart',
     title: '[i] DSH Token 今日消耗',
     content: `bar|30::0.00425|${usageDayLabel(summary.computedAt)}`,
   })
-  assert.deepEqual(engine.recentSends.slice(0, 2).map(entry => entry.kind), ['usageChart', 'usageSummary'])
+  assert.equal(sent[0].message.content.split('|')[1].split('::')[1], '0.00425', 'unit is sent as a bare number, without M')
+  assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChart'])
+  assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
 
   assert.equal((await engine.sendUsageSummary({ ...summary, coverage: { ...summary.coverage, partial: true, failed: 1 } })).code, 'INCOMPLETE')
-  assert.equal(sent.length, 2, 'incomplete totals never reach PushMe')
+  assert.equal(sent.length, 1, 'incomplete totals never reach PushMe')
   engine.dispose()
 
   const noKey = createEngine(configure({ pushKey: '', data: { tokens: { enabled: false }, balance: { enabled: false } } }))
@@ -438,7 +436,7 @@ const summaryOnly = () => configure({
   },
 })
 
-test('automatic usage summary sends on change, skips unchanged checks and restores delivery state across restart', async () => {
+test('automatic usage sends one chart on change, stays silent for unchanged totals and restores delivery state across restart', async () => {
   const config = summaryOnly()
   let scans = 0
   let current = usageSummaryAt(START, 100)
@@ -453,32 +451,28 @@ test('automatic usage summary sends on change, skips unchanged checks and restor
 
   await timers.advanceNext()
   assert.equal(scans, 1)
-  assert.equal(sent.length, 2)
-  assert.equal(sent[0].message.type, 'text')
-  assert.equal(sent[0].message.title, '[i] DSH Token 消耗汇总')
-  assert.match(sent[0].message.content, /今日：0\.0001M（未缓存输入 0\.0001M/)
-  assert.equal(sent[1].message.type, 'chart')
-  assert.equal(sent[1].message.title, '[i] DSH Token 今日消耗')
-  assert.equal(sent[1].message.content, `bar|30::0.0001|${usageDayLabel(START)}`)
+  assert.equal(sent.length, 1, 'automatic usage sends only the chart data message')
+  assert.equal(sent[0].message.type, 'chart')
+  assert.equal(sent[0].message.title, '[i] DSH Token 今日消耗')
+  assert.equal(sent[0].message.content, `bar|30::0.0001|${usageDayLabel(START)}`)
   assert.equal(engine.getStatus().usageSummary.lastSentAt, START)
-  assert.deepEqual(engine.recentSends.slice(0, 2).map(entry => entry.kind), ['usageChartAuto', 'usageSummaryAuto'])
+  assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChartAuto'])
   assert.equal(timers.nextAt(), START + 60_000)
 
   await timers.advanceNext()
   assert.equal(scans, 2)
-  assert.equal(sent.length, 2, 'an unchanged digest and today bar are not pushed again')
+  assert.equal(sent.length, 1, 'an unchanged total is not pushed again')
   assert.equal(timers.nextAt(), START + 120_000)
 
   current = usageSummaryAt(timers.now, 250)
   await timers.advanceNext()
   assert.equal(scans, 3)
-  assert.equal(sent.length, 4)
-  assert.match(sent[2].message.content, /今日：0\.00025M/)
-  assert.equal(sent[3].message.content, `bar|30::0.00025|${usageDayLabel(START)}`)
+  assert.equal(sent.length, 2)
+  assert.equal(sent[1].message.content, `bar|30::0.00025|${usageDayLabel(START)}`)
   const persisted = saves.at(-1)
   assert.equal(persisted.lastSentAt, START + 120_000)
   assert.equal(typeof persisted.lastDeliveredSignature, 'string')
-  assert.equal(typeof persisted.lastDeliveredChartSignature, 'string')
+  assert.equal('lastDeliveredChartSignature' in persisted, false)
   engine.dispose()
 
   let restartedScans = 0
@@ -498,7 +492,7 @@ test('automatic usage summary sends on change, skips unchanged checks and restor
   restarted.timers.now = current.computedAt
   await restarted.timers.advanceNext()
   assert.equal(restartedScans, 2)
-  assert.equal(restarted.sent.length, 1, 'a new day pushes only the new today bar when the digest totals are unchanged')
+  assert.equal(restarted.sent.length, 1, 'a new day pushes a new January 16 bar even when the numeric total is unchanged')
   assert.equal(restarted.sent[0].message.type, 'chart')
   assert.equal(restarted.sent[0].message.content, 'bar|30::0.00025|16')
   restarted.engine.dispose()
@@ -533,15 +527,14 @@ test('automatic usage summary skips failed or partial scans and retries after on
   mode = 'ok'
   await timers.advanceNext()
   assert.equal(scans, 3)
-  assert.equal(sent.length, 2)
-  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart'])
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent.map(item => item.message.type), ['chart'])
   assert.equal(engine.getStatus().usageSummary.lastError, null)
   engine.dispose()
 })
 
-test('automatic usage summary retries a failed today bar alone without duplicating the digest', async () => {
+test('automatic usage retries a failed today chart after one interval without recording it as delivered', async () => {
   let chartAttempts = 0
-  let digestAttempts = 0
   let current = usageSummaryAt(START, 100)
   const { engine, timers, sent } = createEngine(summaryOnly(), {
     collectUsageSummary: async () => current,
@@ -549,34 +542,29 @@ test('automatic usage summary retries a failed today bar alone without duplicati
       if (message.type === 'chart') {
         chartAttempts += 1
         if (chartAttempts === 1) throw new Error('temporary chart outage')
-      } else {
-        digestAttempts += 1
       }
     },
   })
   engine.start()
   await timers.advanceNext()
-  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart'])
-  assert.equal(digestAttempts, 1)
+  assert.deepEqual(sent.map(item => item.message.type), ['chart'])
   assert.equal(chartAttempts, 1)
-  assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
-  assert.equal(engine.summary.lastDeliveredChartSignature, null)
+  assert.equal(engine.summary.lastDeliveredSignature, null)
   assert.match(engine.getStatus().usageSummary.lastError, /temporary chart outage/)
   assert.equal(engine.summary.consecutiveFailures, 1)
   assert.equal(engine.recentSends[0].kind, 'usageChartAuto')
   assert.equal(engine.recentSends[0].ok, false)
 
   await timers.advanceNext()
-  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart', 'chart'])
-  assert.equal(digestAttempts, 1, 'the already delivered digest is not sent again')
+  assert.deepEqual(sent.map(item => item.message.type), ['chart', 'chart'])
   assert.equal(chartAttempts, 2)
-  assert.equal(typeof engine.summary.lastDeliveredChartSignature, 'string')
+  assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
   assert.equal(engine.getStatus().usageSummary.lastError, null)
   assert.equal(engine.summary.consecutiveFailures, 0)
 
   current = usageSummaryAt(START, 100)
   await timers.advanceNext()
-  assert.equal(sent.length, 3, 'both delivery markers now suppress unchanged checks')
+  assert.equal(sent.length, 2, 'the delivered signature now suppresses unchanged checks')
   engine.dispose()
 })
 
@@ -637,13 +625,11 @@ test('changing the PushMe group resets delivery state and sends current data to 
 test('summary and balance delivery signatures include the configured group', () => {
   const config = summaryOnly()
   const { engine } = createEngine(config)
-  const summary = usageSummaryAt(START, 100)
   engine.token.snapshot = {
     sessionId: 's1', total: 150, uncachedInput: 100, output: 20, cacheRead: 30, cacheWrite: 0,
   }
   engine.balance.snapshot = { currency: 'CNY', total: '10.00', toppedUp: '8.00', bonus: '2.00' }
   const before = {
-    summary: engine._summarySignature(summary),
     chart: engine._summaryMessageSignature({ type: 'chart', title: '今日', content: 'bar|30::100|28' }),
     fingerprint: engine._summaryFingerprint(),
     token: engine._tokenDesiredSignature(),
@@ -651,7 +637,6 @@ test('summary and balance delivery signatures include the configured group', () 
   }
   const changed = applyConfigPatch(config, { group: '运营' })
   engine.updateConfig(engine.config, changed)
-  assert.notEqual(engine._summarySignature(summary), before.summary)
   assert.notEqual(engine._summaryMessageSignature({ type: 'chart', title: '今日', content: 'bar|30::100|28' }), before.chart)
   assert.notEqual(engine._summaryFingerprint(), before.fingerprint)
   assert.notEqual(engine._tokenDesiredSignature(), before.token)

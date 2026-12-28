@@ -291,7 +291,7 @@ window.__ModuleLoader__.load({
       }
       data.summary = {
         enabled: Boolean(draft.data.summary.enabled),
-        intervalSec: readInteger(draft.data.summary.intervalSec, '自动汇总检查间隔（秒）', 60, 86400),
+        intervalSec: readInteger(draft.data.summary.intervalSec, '自动检查间隔（秒）', 60, 86400),
       }
       const patch = {
         enabled: Boolean(draft.enabled),
@@ -397,7 +397,7 @@ window.__ModuleLoader__.load({
     function UsageSummary(props) {
       const summary = props.summary
       if (!summary) {
-        return h('div', { style: S.helper }, '点击「读取全部会话」可立即查看；开启自动汇总后也会按下方间隔在后台统计，并显示最近一次结果。读取只在本机进行。')
+        return h('div', { style: S.helper }, '点击「读取今日用量」可立即查看；开启自动推送后也会按下方间隔在后台统计，并显示最近一次结果。读取只在本机进行。')
       }
       const coverage = summary.coverage || {}
       return h(React.Fragment, null,
@@ -418,7 +418,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { style: S.helper }, '统计时间：' + timeText(summary.computedAt) + (summary.timeZone ? ' · 时区 ' + summary.timeZone : '')
           + ' · 已读取 ' + formatInt(coverage.scanned) + ' / ' + formatInt(coverage.total) + ' 个会话'),
-        h('div', { style: S.helper }, '口径：读取 DSH 全部逻辑会话的提供方上报用量，四项之和为总量。每个会话只计自己的事件，不重复计继承历史；重试与流式样本替换遵循 DSH token-meter 规则。今日/昨日/前日、本周/上周与本月是相互重叠的日历范围，不要相加。'),
+        h('div', { style: S.helper }, '口径：读取 DSH 全部逻辑会话的提供方上报用量，四项之和为总量。每个会话只计自己的事件，不重复计继承历史；重试与流式样本替换遵循 DSH token-meter 规则。这里只统计今天这一个本地自然日。'),
       )
     }
 
@@ -561,17 +561,17 @@ window.__ModuleLoader__.load({
           if (send) {
             setSnapshot(data)
             if (data.result && data.result.ok) {
-              setMessage({ kind: 'Success', text: 'Token 消耗汇总和今日柱状图已推送到 PushMe。' })
+              setMessage({ kind: 'Success', text: '今日 Token 柱状图数据消息已推送到 PushMe。' })
             } else {
-              setMessage({ kind: 'Error', text: 'Token 汇总推送未全部完成：' + errorText(data.result && data.result.error) })
+              setMessage({ kind: 'Error', text: '今日 Token 柱状图推送失败：' + errorText(data.result && data.result.error) })
             }
           } else if (data.summary.coverage && data.summary.coverage.partial) {
-            setMessage({ kind: 'Warn', text: '汇总已读取，但有 ' + formatInt(data.summary.coverage.failed) + ' 个会话读取失败，结果不完整。' })
+            setMessage({ kind: 'Warn', text: '今日用量已读取，但有 ' + formatInt(data.summary.coverage.failed) + ' 个会话读取失败，结果不完整。' })
           } else {
-            setMessage({ kind: 'Success', text: '已读取全部会话的 Token 消耗汇总。' })
+            setMessage({ kind: 'Success', text: '已读取今日全部会话的 Token 消耗。' })
           }
         } catch (error) {
-          setMessage({ kind: 'Error', text: (send ? '推送 Token 汇总失败：' : '读取 Token 汇总失败：') + errorText(error) })
+          setMessage({ kind: 'Error', text: (send ? '推送今日 Token 柱状图失败：' : '读取今日 Token 用量失败：') + errorText(error) })
         } finally {
           setBusy(null)
         }
@@ -726,7 +726,7 @@ window.__ModuleLoader__.load({
               h('option', { value: 'text' }, '纯文本（text）'),
               h('option', { value: 'markdown' }, 'Markdown（markdown）'),
             ),
-            h('p', { style: S.helper }, '用于任务状态通知、测试通知和自动 Token 汇总（均为会弹出手机通知的普通消息）。Token 与余额数据消息在下方各自选择类型。'),
+            h('p', { style: S.helper }, '用于任务状态通知和测试通知（均为会弹出手机通知的普通消息）。Token 与余额数据消息在下方各自选择类型。'),
           ),
         ),
 
@@ -764,36 +764,36 @@ window.__ModuleLoader__.load({
         h('section', { style: S.card },
           h('div', { style: S.cardHead },
             h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '全部会话 Token 消耗汇总'),
-              h('div', { style: S.cardDesc }, '自动或按需读取 DSH 会话日志，汇总今日、昨日、前日、本周、本月和上周的全部会话 Token 消耗；不是仅当前会话，也不是官方账户账单。'),
+              h('div', { style: S.cardTitle }, '今日 Token 消耗'),
+              h('div', { style: S.cardDesc }, '自动或按需读取 DSH 会话日志，汇总今天全部会话的 Token 消耗；不是仅当前会话，也不是官方账户账单。'),
             ),
             h('div', { style: S.actions },
-              h('button', { type: 'button', style: { ...S.btn, ...(locked ? S.dim : {}) }, disabled: locked, onClick: () => onUsageSummary(false) }, busy === 'usage' ? '读取中…' : usageSummary ? '重新读取' : '读取全部会话'),
-              h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked || !usageSummary ? S.dim : {}) }, disabled: locked || !usageSummary, onClick: () => onUsageSummary(true) }, busy === 'usagePush' ? '推送中…' : '推送汇总'),
+              h('button', { type: 'button', style: { ...S.btn, ...(locked ? S.dim : {}) }, disabled: locked, onClick: () => onUsageSummary(false) }, busy === 'usage' ? '读取中…' : usageSummary ? '重新读取' : '读取今日用量'),
+              h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked || !usageSummary ? S.dim : {}) }, disabled: locked || !usageSummary, onClick: () => onUsageSummary(true) }, busy === 'usagePush' ? '推送中…' : '立即推送'),
             ),
           ),
           h('div', { style: S.dataBox },
             h(Checkbox, {
               boxed: false, checked: draft.data.summary.enabled, disabled: locked,
-              label: '自动推送 Token 消耗汇总',
-              description: '按上方 text / markdown 格式发送普通汇总通知，并单独发送一条 PushMe 柱状图数据消息展示今日总量；普通通知会触发手机通知。',
+              label: '自动推送今日 Token 消耗',
+              description: '只发送一条 PushMe 柱状图数据消息（chart），不发送普通文本汇总；数值没有变化时不发送。',
               onChange: checked => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, enabled: checked } } })),
             }),
             h('label', { style: S.field },
-              h('span', { style: S.fieldLabel }, '自动汇总检查间隔（秒，60–86400）'),
+              h('span', { style: S.fieldLabel }, '自动检查间隔（秒，60–86400）'),
               h('input', {
                 type: 'number', min: 60, max: 86400, step: 1, value: draft.data.summary.intervalSec, disabled: locked,
                 style: { ...S.input, ...(locked ? S.dim : {}) },
                 onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, intervalSec: event.target.value } } })),
               }),
             ),
-            h('p', { style: S.helper }, '每次检查都重新统计今日；昨日、前日、本周、上周和本月在当天首次完整扫描后按日缓存，跨天或跨周/月时重新汇总。普通汇总只在六项数据或通知格式变化时发送；今日总量另发一条柱状图，以两位日期 DD 为标签，同日更新数值、跨日自动追加。两者分别去重，失败时只重试未成功的一路；读取不完整时至少等待一个间隔再重试。'),
+            h('p', { style: S.helper }, '每次检查都重新统计今日全部会话的 Token 消耗。统计值变化且与上次成功送达的内容不同时，才发送一条 PushMe 柱状图数据消息；数值以百万为单位纯数字传递，柱标签是两位本地日期 DD，同一天更新当日数值、跨日自动追加。读取或发送失败时在下一个间隔重试；读取不完整时不推送。'),
           ),
           h(UsageSummary, { summary: usageSummary }),
-          h('div', { style: S.helper }, '自动汇总：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动汇总）')
+            h('div', { style: S.helper }, '自动检查：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动推送）')
             + ' · 上次检查：' + timeText(summaryStatus.lastCheckedAt) + ' · 上次自动发送：' + timeText(summaryStatus.lastSentAt)),
-          summaryStatus.lastError ? h('div', { style: S.errorText }, '自动汇总最近异常：' + summaryStatus.lastError) : null,
-          h('p', { style: S.helper }, '「推送汇总」会重新读取最新数据，并立即手动发送普通汇总通知和今日柱状图，不受自动汇总间隔或各通知节点勾选限制；仍需已启用、已保存 Push Key。手动发送成功也会更新对应消息的自动去重基准。'),
+          summaryStatus.lastError ? h('div', { style: S.errorText }, '自动检查最近异常：' + summaryStatus.lastError) : null,
+          h('p', { style: S.helper }, '「立即推送」会重新读取最新数据并立即发送一条今日柱状图数据消息，不受自动检查间隔或通知节点勾选限制；仍需已启用、已保存 Push Key。手动发送成功也会更新自动去重基准。'),
         ),
 
         h('section', { style: S.card },

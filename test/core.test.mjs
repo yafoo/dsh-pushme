@@ -47,7 +47,7 @@ test('defaults: official endpoint, empty key, safe notification and data choices
   )
   assert.equal(config.data.tokens.enabled, true)
   assert.equal(config.data.balance.enabled, true)
-  assert.deepEqual(config.data.summary, { enabled: true, intervalSec: 3600 })
+  assert.deepEqual(config.data.summary, { enabled: true, intervalSec: 60 })
   assert.equal(config.notificationType, 'text')
 })
 
@@ -169,6 +169,21 @@ test('config location follows DSH_HOME and the store survives a save/load round 
     const reloaded = new ConfigStore(file)
     assert.equal((await reloaded.load()).pushKey, 'persisted-key')
     assert.equal(JSON.parse(await readFile(file, 'utf8')).endpoint, 'https://push.example.test')
+
+    const oldDefaults = applyConfigPatch(defaultConfig(), { pushKey: 'old-default-key' })
+    delete oldDefaults.configVersion
+    oldDefaults.data.summary.intervalSec = 3600
+    await writeFile(file, JSON.stringify(oldDefaults), 'utf8')
+    const upgraded = new ConfigStore(file)
+    const upgradedConfig = await upgraded.load()
+    assert.equal(upgradedConfig.data.summary.intervalSec, 60)
+    assert.equal(upgradedConfig.pushKey, 'old-default-key')
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).configVersion, 2)
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).data.summary.intervalSec, 60)
+
+    await upgraded.save({ ...upgradedConfig, data: { ...upgradedConfig.data, summary: { enabled: true, intervalSec: 3600 } } })
+    const explicitHour = new ConfigStore(file)
+    assert.equal((await explicitHour.load()).data.summary.intervalSec, 3600, 'an explicit choice after the upgrade is preserved')
 
     await writeFile(file, '{ not-json', 'utf8')
     const broken = new ConfigStore(file)
