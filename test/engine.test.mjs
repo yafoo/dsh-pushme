@@ -394,9 +394,9 @@ test('manual usage push sends only one bare-numeric chart, ignores text format a
   assert.deepEqual(sent[0].message, {
     type: 'chart',
     title: '[i] DSH Token 今日消耗',
-    content: `bar|30::0.00425|${usageDayLabel(summary.computedAt)}`,
+    content: `bar|30::4250|${usageDayLabel(summary.computedAt)}`,
   })
-  assert.equal(sent[0].message.content.split('|')[1].split('::')[1], '0.00425', 'unit is sent as a bare number, without M')
+  assert.equal(sent[0].message.content.split('|')[1].split('::')[1], '4250', 'whole Tokens are sent as an integer, without decimals or a unit')
   assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChart'])
   assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
 
@@ -454,7 +454,7 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(sent.length, 1, 'automatic usage sends only the chart data message')
   assert.equal(sent[0].message.type, 'chart')
   assert.equal(sent[0].message.title, '[i] DSH Token 今日消耗')
-  assert.equal(sent[0].message.content, `bar|30::0.0001|${usageDayLabel(START)}`)
+  assert.equal(sent[0].message.content, `bar|30::100|${usageDayLabel(START)}`)
   assert.equal(engine.getStatus().usageSummary.lastSentAt, START)
   assert.deepEqual(engine.recentSends.slice(0, 1).map(entry => entry.kind), ['usageChartAuto'])
   assert.equal(timers.nextAt(), START + 60_000)
@@ -468,7 +468,7 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   await timers.advanceNext()
   assert.equal(scans, 3)
   assert.equal(sent.length, 2)
-  assert.equal(sent[1].message.content, `bar|30::0.00025|${usageDayLabel(START)}`)
+  assert.equal(sent[1].message.content, `bar|30::250|${usageDayLabel(START)}`)
   const persisted = saves.at(-1)
   assert.equal(persisted.lastSentAt, START + 120_000)
   assert.equal(typeof persisted.lastDeliveredSignature, 'string')
@@ -494,7 +494,7 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(restartedScans, 2)
   assert.equal(restarted.sent.length, 1, 'a new day pushes a new January 16 bar even when the numeric total is unchanged')
   assert.equal(restarted.sent[0].message.type, 'chart')
-  assert.equal(restarted.sent[0].message.content, 'bar|30::0.00025|16')
+  assert.equal(restarted.sent[0].message.content, 'bar|30::250|16')
   restarted.engine.dispose()
 })
 

@@ -114,7 +114,7 @@ test('summary counts only today, attributes retries to event time and never doub
   assert.equal(summarizeSessionLogs([], { now }).periods[0].tokens.total, 0)
 })
 
-test('collect reads every logical session, reports partial failures and builds one bare-numeric chart message', async () => {
+test('collect reads every logical session, reports partial failures and builds one whole-Token chart message', async () => {
   const now = new Date(2026, 11, 27, 12).getTime()
   const today = new Date(2026, 11, 27, 10).getTime()
   const logs = {
@@ -149,17 +149,21 @@ test('collect reads every logical session, reports partial failures and builds o
   const label = String(new Date(complete.computedAt).getDate()).padStart(2, '0')
   assert.deepEqual(chart, {
     title: '[i] DSH Token 今日消耗',
-    content: `bar|30::0.00367|${label}`,
+    content: `bar|30::3670|${label}`,
     type: 'chart',
   })
   assert.equal(chart.type, 'chart', 'automatic usage is a chart data message, never a text/markdown digest')
   assert.equal(USAGE_TODAY_CHART_POINTS, 30)
   assert.equal(chart.title, USAGE_TODAY_CHART_TITLE)
-  assert.match(chart.content.split('|')[2], /^\d+(?:\.\d+)?$/, 'the plotted value has no M or other unit suffix')
+  assert.match(chart.content.split('|')[2], /^\d+$/, 'the plotted value is a whole Token count with no decimal point or unit suffix')
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2026, 11, 28, 0, 1).getTime() }).content,
-    'bar|30::0.00367|28', 'a new local day uses a new two-digit label with the same fixed chart title')
+    'bar|30::3670|28', 'a new local day uses a new two-digit label with the same fixed chart title')
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2027, 0, 1, 0, 1).getTime() }).content,
-    'bar|30::0.00367|01')
+    'bar|30::3670|01')
+  assert.equal(buildTodayUsageChartMessage({
+    computedAt: now,
+    periods: [{ key: 'today', tokens: { total: 1_234_567 } }],
+  }).content, `bar|30::1234567|${label}`, 'millions of Tokens stay an integer Token count without a decimal point')
   assert.equal(buildTodayUsageChartMessage({ computedAt: now, periods: [{ key: 'today', tokens: { total: 0 } }] }).content,
     `bar|30::0|${label}`, 'zero is a valid measured total')
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, periods: [] }), /缺少有效的今日总量/)

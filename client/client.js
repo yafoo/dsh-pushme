@@ -787,7 +787,7 @@ window.__ModuleLoader__.load({
                 onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, intervalSec: event.target.value } } })),
               }),
             ),
-            h('p', { style: S.helper }, '每次检查都重新统计今日全部会话的 Token 消耗。统计值变化且与上次成功送达的内容不同时，才发送一条 PushMe 柱状图数据消息；数值以百万为单位纯数字传递，柱标签是两位本地日期 DD，同一天更新当日数值、跨日自动追加。读取或发送失败时在下一个间隔重试；读取不完整时不推送。'),
+            h('p', { style: S.helper }, '每次检查都重新统计今日全部会话的 Token 消耗。统计值变化且与上次成功送达的内容不同时，才发送一条 PushMe 柱状图数据消息；数值直接发送今日 Token 的整数，不带小数或单位，柱标签是两位本地日期 DD，同一天更新当日数值、跨日自动追加。读取或发送失败时在下一个间隔重试；读取不完整时不推送。'),
           ),
           h(UsageSummary, { summary: usageSummary }),
             h('div', { style: S.helper }, '自动检查：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动推送）')
