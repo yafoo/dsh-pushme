@@ -83,7 +83,7 @@ Token 和余额各自同一时刻最多一个发送在途，下一次尝试不�
 
 ## 3. 安装与使用
 
-要求 DSH `0.3.0-rc.5` 及兼容的 `0.3.x`，Node.js 20+。仅面向桌面/Web 设置界面，不需要额外 npm 依赖。
+要求 DSH `0.4.0-rc.1` 及兼容的 `0.4.x`，Node.js 20+。仅面向桌面/Web 设置界面，不需要额外 npm 依赖。`0.1.0` 的 DSH 版本声明过旧，使用 DSH 0.4 时请升级到 `0.1.1`。
 
 在上一级目录克隆公开仓库，再用 DSH CLI 安装本地目录（`web` 是默认 Web profile 名；若你使用别的 profile 请替换）：
 
@@ -99,7 +99,7 @@ dsh plugin --profile web add ./dsh-pushme
 ```powershell
 cd dsh-pushme
 npm pack
-dsh plugin --profile web add ./dsh-pushme-0.1.0.tgz
+dsh plugin --profile web add ./dsh-pushme-0.1.1.tgz
 ```
 
 安装后在 DSH 设置中找到 **PushMe 推送**：
@@ -128,7 +128,8 @@ dsh plugin --profile web add ./dsh-pushme-0.1.0.tgz
 - [方案与架构](docs/PLAN.md)：事件、节流、数据格式与界面取舍。
 - [发布到 npm 与 dsh-market](docs/PUBLISHING.md)：发布前检查、npm 发布和社区目录投稿步骤。
 - 开发检查：在本目录执行 `npm test` 与 `npm run pack:check`。
-- 当前验证记录（2026-12-27）：改名后 22 项自动化测试通过，打包检查包含 15 个文件（约 39.2 kB）；新增测试覆盖旧配置迁移、已有新配置优先及不删除旧位置的新配置。此前于 2026-12-26 使用旧包名在隔离的 DSH `0.3.0-rc.5` Web profile 中实际加载插件，确认「设置 → PushMe 推送」可保存配置、回显状态，并通过界面发送测试通知到本地假 PushMe 接收端；改名后未重新做 DSH 实例内加载验收。未使用真实 Push Key，未向 PushMe 官方服务或真实账户发送，也未发布 npm 包或收录到任何索引。
+- 当前验证记录（2026-12-28）：23 项自动化测试通过，包含对包名、DSH 兼容范围和客户端入口的断言；打包检查包含 15 个文件（约 39.4 kB）。`0.1.0` 因 `engines.dsh` 仍指向 `0.3.x` 被 DSH `0.4.0-rc.1` 拒绝安装；`0.1.1` 将声明更新为 `^0.4.0-rc.1`，并在隔离的 DSH `0.4.0-rc.1` Web profile 中通过兼容检查、实际安装打包产物，打开「设置 → PushMe 推送」确认完整设置页正常加载。没有使用真实 Push Key，也没有向 PushMe 官方服务或真实账户发送消息；已收录状态以 dsh-market 为准。
+- 历史验证记录（2026-12-26 至 27 日）：早期版本曾在隔离的 DSH `0.3.0-rc.5` Web profile 中验证配置保存、状态回显及向本地假 PushMe 接收端发送测试通知；这些记录不代表 `0.1.1` 仍支持 `0.3.x`。
 
 ```text
 dsh-pushme/

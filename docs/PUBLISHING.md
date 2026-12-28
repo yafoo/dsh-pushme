@@ -27,7 +27,7 @@ npm pack --dry-run --json
 - README 的功能、验证记录和限制与代码一致；不要把本地假接收端验证写成「已向真实 PushMe 送达」。
 - 仓库已添加 `dsh-plugin` topic，线上 About 的描述与包用途一致。
 
-2026-12-27 的 npm registry 查询返回 404，且 2026-12-27 改名后 22 项自动化测试通过；这不是名称预留，也不能替代发布时的登录、实际安装和真实通知验收。
+2026-12-28：`0.1.0` 已发布，但 DSH `0.4.0-rc.1` 因它的 `engines.dsh` 仍为 `^0.3.0-rc.5` 而拒绝安装；`0.1.1` 将兼容范围改为 `^0.4.0-rc.1`，在隔离的 DSH 0.4 Web profile 中实际安装并加载设置页，23 项自动化测试通过。正式发布前仍须确认 registry 的 `latest` 指向新版本。
 
 ## 3. 发布到 npm
 
@@ -39,9 +39,9 @@ npm publish
 npm view dsh-pushme version dist.tarball repository.url engines.dsh
 ```
 
-- 首次发布版本为 `0.1.0`。修复用 `0.1.1`，兼容的新功能用 `0.2.0`；已发布版本不要覆盖重用。
+- 首次发布版本为 `0.1.0`，当前修复版本为 `0.1.1`。修复用补丁版本，兼容的新功能用次版本；已发布版本不要覆盖重用。
 - 如需 2FA，按 npm 提示完成；不要把一次性验证码或发布 token 写入文件。
-- 新版本发布后可能暂时查不到或被镜像滞后。确认 tarball 可下载、`latest` 是预期版本，并在干净的 DSH profile 中实际安装。
+- 新版本发布后可能暂时查不到或被镜像滞后。确认 tarball 可下载、`latest` 是预期版本，并在干净、与 `engines.dsh` 一致的 DSH profile 中实际安装；`dsh plugin add` 可能跳过刚发布不足 24 小时的版本，此时显式指定 `包名@版本`。
 - `package.json` 已声明公开访问、GitHub 仓库、主页和 issue 地址；npm 包页会据此关联 GitHub。
 
 本地未发布时仍可用 GitHub 仓库或打包文件验收：
