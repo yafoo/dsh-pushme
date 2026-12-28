@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { applyConfigPatch, defaultConfig } from '../lib/config.js'
 import { PushmeEngine } from '../lib/engine.js'
+import { summarizeSessionLogs } from '../lib/usage-summary.js'
 
 const START = 1_800_000_000_000
 
@@ -75,6 +76,8 @@ function createEngine(config, options = {}) {
     now: () => timers.now,
     setTimer: timers.setTimer,
     clearTimer: timers.clearTimer,
+    collectUsageSummary: options.collectUsageSummary,
+    saveSummaryState: options.saveSummaryState,
   })
   return { engine, timers, sent }
 }
@@ -323,4 +326,282 @@ test('test notification respects the saved key, master switch and markdown forma
   engine.dispose()
   const disposed = await engine.sendTest()
   assert.equal(disposed.code, 'DISABLED')
+})
+
+test('approval-intent user questions notify once, delegate nothing themselves and leave ordinary questions alone', async () => {
+  const config = configure({
+    notifications: {
+      approval: true, question: false, started: false, completed: false, failed: false,
+      aborted: false, blocked: false, maxTokens: false, toolFailed: false,
+    },
+    data: { tokens: { enabled: false }, balance: { enabled: false } },
+  })
+  const { engine, sent } = createEngine(config)
+  engine.start()
+  const session = { id: 'session-permission-123456' }
+  const request = {
+    agent: session,
+    wait: { callId: 'permission-1', timed: true },
+    questions: [{
+      id: 'access',
+      header: '允许访问应用',
+      question: '允许此代理操作这台电脑上的应用吗？',
+      intent: { kind: 'approval', approve: '允许', reject: '拒绝', subject: { name: '电脑操作' } },
+    }],
+  }
+  assert.equal(engine.notifyUserQuestionRequest(request), true)
+  assert.equal(engine.notifyUserQuestionRequest(request), false, 'same call is deduplicated')
+  engine.handleSessionEvent(session, { seq: 1, type: 'tool/call', data: { callId: 'permission-1', name: 'computer_use' } })
+  engine.handleSessionEvent(session, { seq: 2, type: 'approval/asked', data: { callId: 'permission-1', reason: 'legacy duplicate' } })
+  assert.equal(engine.notifyUserQuestionRequest({
+    agent: session,
+    questions: [{ id: 'ordinary', question: '选哪一个？' }],
+  }), false)
+  assert.equal(engine.notifyUserQuestionRequest({
+    agent: session,
+    questions: [{ id: 'plan', question: '批准计划？', intent: { kind: 'plan-review', approve: '批准' } }],
+  }), false)
+  await settle()
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].message.title, '[w] DSH 需要确认')
+  assert.match(sent[0].message.content, /工具：电脑操作/)
+  assert.match(sent[0].message.content, /原因：允许此代理操作这台电脑上的应用吗？/)
+  assert.ok(!sent[0].message.content.includes('permission-123456'))
+  engine.dispose()
+})
+
+test('manual usage summary push uses saved format and key, skips node switches and refuses partial totals', async () => {
+  const config = configure({
+    notificationType: 'markdown',
+    notifications: {
+      approval: false, question: false, started: false, completed: false, failed: false,
+      aborted: false, blocked: false, maxTokens: false, toolFailed: false,
+    },
+    data: { tokens: { enabled: false }, balance: { enabled: false } },
+  })
+  const { engine, sent } = createEngine(config)
+  engine.start()
+  const summary = summarizeSessionLogs([{
+    events: [{
+      type: 'assistant/message',
+      time: START,
+      data: { turn: 1, step: 1, usage: { inputTokens: 1000, outputTokens: 200, cacheReadTokens: 3000, cacheWriteTokens: 50 } },
+    }],
+  }], { now: START })
+  summary.coverage = { total: 1, scanned: 1, failed: 0, partial: false }
+  assert.deepEqual(await engine.sendUsageSummary(summary), { ok: true })
+  assert.equal(sent.length, 2)
+  assert.equal(sent[0].message.type, 'markdown')
+  assert.equal(sent[0].message.title, '[i] DSH Token 消耗汇总')
+  assert.match(sent[0].message.content, /4,250 tokens/)
+  assert.deepEqual(sent[1].message, {
+    type: 'chart',
+    title: '[i] DSH Token 今日消耗',
+    content: `bar|30::4250|${usageDayLabel(summary.computedAt)}`,
+  })
+  assert.deepEqual(engine.recentSends.slice(0, 2).map(entry => entry.kind), ['usageChart', 'usageSummary'])
+
+  assert.equal((await engine.sendUsageSummary({ ...summary, coverage: { ...summary.coverage, partial: true, failed: 1 } })).code, 'INCOMPLETE')
+  assert.equal(sent.length, 2, 'incomplete totals never reach PushMe')
+  engine.dispose()
+
+  const noKey = createEngine(configure({ pushKey: '', data: { tokens: { enabled: false }, balance: { enabled: false } } }))
+  assert.equal((await noKey.engine.sendUsageSummary(summary)).code, 'NO_KEY')
+  assert.equal(noKey.sent.length, 0)
+  const disabled = createEngine(configure({ enabled: false, data: { tokens: { enabled: false }, balance: { enabled: false } } }))
+  assert.equal((await disabled.engine.sendUsageSummary(summary)).code, 'DISABLED')
+  assert.equal(disabled.sent.length, 0)
+})
+
+function usageSummaryAt(now, total) {
+  const summary = summarizeSessionLogs([{
+    events: [{
+      type: 'assistant/message',
+      time: now,
+      data: { turn: 1, step: 1, usage: { inputTokens: total, outputTokens: 0 } },
+    }],
+  }], { now })
+  summary.coverage = { total: 1, scanned: 1, failed: 0, partial: false }
+  return summary
+}
+
+function usageDayLabel(time) {
+  const date = new Date(time)
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+}
+
+const summaryOnly = () => configure({
+  data: {
+    tokens: { enabled: false },
+    balance: { enabled: false },
+    summary: { enabled: true, intervalSec: 60 },
+  },
+})
+
+test('automatic usage summary sends on change, skips unchanged checks and restores delivery state across restart', async () => {
+  const config = summaryOnly()
+  let scans = 0
+  let current = usageSummaryAt(START, 100)
+  const saves = []
+  const { engine, timers, sent } = createEngine(config, {
+    collectUsageSummary: async () => { scans += 1; return current },
+    saveSummaryState: state => { saves.push(structuredClone(state)) },
+  })
+  engine.start()
+  assert.equal(scans, 0)
+  assert.equal(timers.nextAt(), START, 'first configured digest is checked immediately')
+
+  await timers.advanceNext()
+  assert.equal(scans, 1)
+  assert.equal(sent.length, 2)
+  assert.equal(sent[0].message.type, 'text')
+  assert.equal(sent[0].message.title, '[i] DSH Token 消耗汇总')
+  assert.match(sent[0].message.content, /今日：100 tokens/)
+  assert.equal(sent[1].message.type, 'chart')
+  assert.equal(sent[1].message.title, '[i] DSH Token 今日消耗')
+  assert.equal(sent[1].message.content, `bar|30::100|${usageDayLabel(START)}`)
+  assert.equal(engine.getStatus().usageSummary.lastSentAt, START)
+  assert.deepEqual(engine.recentSends.slice(0, 2).map(entry => entry.kind), ['usageChartAuto', 'usageSummaryAuto'])
+  assert.equal(timers.nextAt(), START + 60_000)
+
+  await timers.advanceNext()
+  assert.equal(scans, 2)
+  assert.equal(sent.length, 2, 'an unchanged digest and today bar are not pushed again')
+  assert.equal(timers.nextAt(), START + 120_000)
+
+  current = usageSummaryAt(timers.now, 250)
+  await timers.advanceNext()
+  assert.equal(scans, 3)
+  assert.equal(sent.length, 4)
+  assert.match(sent[2].message.content, /今日：250 tokens/)
+  assert.equal(sent[3].message.content, `bar|30::250|${usageDayLabel(START)}`)
+  const persisted = saves.at(-1)
+  assert.equal(persisted.lastSentAt, START + 120_000)
+  assert.equal(typeof persisted.lastDeliveredSignature, 'string')
+  assert.equal(typeof persisted.lastDeliveredChartSignature, 'string')
+  engine.dispose()
+
+  let restartedScans = 0
+  const restarted = createEngine(config, {
+    collectUsageSummary: async () => { restartedScans += 1; return current },
+  })
+  restarted.timers.now = START + 130_000
+  assert.equal(restarted.engine.restoreSummaryState(persisted), true)
+  restarted.engine.start()
+  assert.equal(restarted.timers.nextAt(), START + 180_000, 'restart preserves the cadence')
+  restarted.timers.now = START + 180_000
+  await restarted.timers.advanceNext()
+  assert.equal(restartedScans, 1)
+  assert.equal(restarted.sent.length, 0, 'same totals after restart are not duplicated')
+
+  current = usageSummaryAt(new Date(2027, 0, 16, 0, 1).getTime(), 250)
+  restarted.timers.now = current.computedAt
+  await restarted.timers.advanceNext()
+  assert.equal(restartedScans, 2)
+  assert.equal(restarted.sent.length, 1, 'a new day pushes only the new today bar when the digest totals are unchanged')
+  assert.equal(restarted.sent[0].message.type, 'chart')
+  assert.equal(restarted.sent[0].message.content, 'bar|30::250|2027-01-16')
+  restarted.engine.dispose()
+})
+
+test('automatic usage summary skips failed or partial scans and retries after one interval', async () => {
+  let scans = 0
+  let mode = 'error'
+  const { engine, timers, sent } = createEngine(summaryOnly(), {
+    collectUsageSummary: async () => {
+      scans += 1
+      if (mode === 'error') throw new Error('scan exploded')
+      const summary = usageSummaryAt(timers.now, 50)
+      if (mode === 'partial') summary.coverage = { total: 2, scanned: 1, failed: 1, partial: true }
+      return summary
+    },
+  })
+  engine.start()
+  await timers.advanceNext()
+  assert.equal(scans, 1)
+  assert.equal(sent.length, 0)
+  assert.match(engine.getStatus().usageSummary.lastError, /scan exploded/)
+  assert.equal(timers.nextAt(), START + 60_000)
+
+  mode = 'partial'
+  await timers.advanceNext()
+  assert.equal(scans, 2)
+  assert.equal(sent.length, 0, 'partial totals never reach PushMe automatically')
+  assert.match(engine.getStatus().usageSummary.lastError, /读取失败/)
+  assert.equal(timers.nextAt(), START + 120_000)
+
+  mode = 'ok'
+  await timers.advanceNext()
+  assert.equal(scans, 3)
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart'])
+  assert.equal(engine.getStatus().usageSummary.lastError, null)
+  engine.dispose()
+})
+
+test('automatic usage summary retries a failed today bar alone without duplicating the digest', async () => {
+  let chartAttempts = 0
+  let digestAttempts = 0
+  let current = usageSummaryAt(START, 100)
+  const { engine, timers, sent } = createEngine(summaryOnly(), {
+    collectUsageSummary: async () => current,
+    send: async (_cfg, message) => {
+      if (message.type === 'chart') {
+        chartAttempts += 1
+        if (chartAttempts === 1) throw new Error('temporary chart outage')
+      } else {
+        digestAttempts += 1
+      }
+    },
+  })
+  engine.start()
+  await timers.advanceNext()
+  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart'])
+  assert.equal(digestAttempts, 1)
+  assert.equal(chartAttempts, 1)
+  assert.equal(typeof engine.summary.lastDeliveredSignature, 'string')
+  assert.equal(engine.summary.lastDeliveredChartSignature, null)
+  assert.match(engine.getStatus().usageSummary.lastError, /temporary chart outage/)
+  assert.equal(engine.summary.consecutiveFailures, 1)
+  assert.equal(engine.recentSends[0].kind, 'usageChartAuto')
+  assert.equal(engine.recentSends[0].ok, false)
+
+  await timers.advanceNext()
+  assert.deepEqual(sent.map(item => item.message.type), ['text', 'chart', 'chart'])
+  assert.equal(digestAttempts, 1, 'the already delivered digest is not sent again')
+  assert.equal(chartAttempts, 2)
+  assert.equal(typeof engine.summary.lastDeliveredChartSignature, 'string')
+  assert.equal(engine.getStatus().usageSummary.lastError, null)
+  assert.equal(engine.summary.consecutiveFailures, 0)
+
+  current = usageSummaryAt(START, 100)
+  await timers.advanceNext()
+  assert.equal(sent.length, 3, 'both delivery markers now suppress unchanged checks')
+  engine.dispose()
+})
+
+test('generic custom send accepts PushMe message types, validates input and honors the key gate', async () => {
+  const config = configure({
+    data: { tokens: { enabled: false }, balance: { enabled: false }, summary: { enabled: false } },
+  })
+  const { engine, sent } = createEngine(config)
+  assert.deepEqual(await engine.sendCustom({ title: '部署完成', content: '**OK**', type: 'markdown' }), {
+    ok: true, type: 'markdown', title: '部署完成',
+  })
+  assert.deepEqual(sent[0].message, { type: 'markdown', title: '部署完成', content: '**OK**' })
+  assert.equal(engine.recentSends[0].kind, 'custom')
+  assert.equal((await engine.sendCustom({ title: '用量卡片', content: '<svg></svg>', type: 'svg' })).ok, true)
+  assert.equal(sent[1].message.type, 'svg')
+  assert.equal((await engine.sendCustom({ title: 'x', content: 'y', type: 'script' })).code, 'INVALID_MESSAGE')
+  assert.equal((await engine.sendCustom({ title: ' ', content: '' })).code, 'INVALID_MESSAGE')
+  assert.equal((await engine.sendCustom({ title: 'x', content: 'y', type: 'html', extra: true })).ok, true)
+  assert.equal(sent.length, 3)
+  engine.dispose()
+
+  const noKey = createEngine(configure({
+    pushKey: '',
+    data: { tokens: { enabled: false }, balance: { enabled: false }, summary: { enabled: false } },
+  }))
+  assert.equal((await noKey.engine.sendCustom({ content: 'hello' })).code, 'NO_KEY')
+  assert.equal(noKey.sent.length, 0)
 })

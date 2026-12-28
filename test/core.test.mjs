@@ -40,6 +40,7 @@ test('defaults: official endpoint, empty key, safe notification and data choices
   )
   assert.equal(config.data.tokens.enabled, true)
   assert.equal(config.data.balance.enabled, true)
+  assert.deepEqual(config.data.summary, { enabled: true, intervalSec: 3600 })
   assert.equal(config.notificationType, 'text')
 })
 
@@ -98,6 +99,9 @@ test('patch validation enforces update-frequency, points and format limits', () 
     { data: { balance: { points: 1 } } },
     { data: { tokens: { points: 61 } } },
     { data: { tokens: { format: 'html' } } },
+    { data: { summary: { intervalSec: 59 } } },
+    { data: { summary: { intervalSec: 86401 } } },
+    { data: { summary: { enabled: 'yes' } } },
     { notificationType: 'html' },
     { notifications: { approval: 1 } },
     { notifications: { unknown: true } },
@@ -110,10 +114,15 @@ test('patch validation enforces update-frequency, points and format limits', () 
     assert.throws(() => applyConfigPatch(config, bad), ConfigError, JSON.stringify(bad))
   }
   const edge = applyConfigPatch(config, {
-    data: { tokens: { intervalSec: 10, points: 2 }, balance: { intervalSec: 30, points: 60 } },
+    data: {
+      tokens: { intervalSec: 10, points: 2 },
+      balance: { intervalSec: 30, points: 60 },
+      summary: { enabled: false, intervalSec: 60 },
+    },
   })
   assert.equal(edge.data.tokens.intervalSec, 10)
   assert.equal(edge.data.balance.points, 60)
+  assert.deepEqual(edge.data.summary, { enabled: false, intervalSec: 60 })
 })
 
 test('config location follows DSH_HOME and the store survives a save/load round trip', async () => {

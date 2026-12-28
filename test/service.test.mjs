@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import {
+  PUSHME_SEND_TOOL,
+  PUSHME_SERVICE,
+  createPushmeSendTool,
+  createPushmeService,
+} from '../lib/service.js'
+
+test('public PushMe service waits for readiness, sends generic messages and exposes no secret', async () => {
+  let release
+  const ready = new Promise(resolve => { release = resolve })
+  const calls = []
+  const engine = {
+    async sendCustom(message) {
+      calls.push(message)
+      return { ok: true, type: message.type || 'text', title: message.title || '' }
+    },
+    getStatus() {
+      return {
+        gate: { enabled: true, keyConfigured: true, pushKey: 'MUST-NOT-LEAK' },
+        usageSummary: { enabled: true, active: true, intervalSec: 3600, lastSentAt: 123, lastError: null, secret: 'MUST-NOT-LEAK' },
+      }
+    },
+  }
+  const service = createPushmeService({ engine, ready, version: '0.2.0' })
+  assert.equal(PUSHME_SERVICE, 'pushme')
+  assert.equal(service.name, 'dsh-pushme')
+  assert.equal(service.version, '0.2.0')
+  const pending = service.send({ title: 'Hello', content: 'from another plugin', type: 'markdown' })
+  await Promise.resolve()
+  assert.equal(calls.length, 0, 'send waits for config/state readiness')
+  release()
+  assert.deepEqual(await pending, { ok: true, type: 'markdown', title: 'Hello' })
+  assert.equal(calls.length, 1)
+  const status = await service.getStatus()
+  assert.deepEqual(status, {
+    name: 'dsh-pushme',
+    version: '0.2.0',
+    enabled: true,
+    keyConfigured: true,
+    ready: true,
+    usageSummary: { enabled: true, active: true, intervalSec: 3600, lastSentAt: 123, lastError: null },
+  })
+  assert.ok(!JSON.stringify(status).includes('MUST-NOT-LEAK'))
+})
+
+test('model send tool exposes only text/markdown notifications and renders actionable results', async () => {
+  const sent = []
+  const tool = createPushmeSendTool({
+    async send(message) {
+      sent.push(message)
+      return message.title === 'fail'
+        ? { ok: false, code: 'NO_KEY', error: '未配置 Key' }
+        : { ok: true }
+    },
+  })
+  assert.equal(tool.name, PUSHME_SEND_TOOL)
+  assert.equal(tool.host, 'independent')
+  assert.deepEqual(tool.parameters.properties.type.enum, ['text', 'markdown'])
+  assert.deepEqual(tool.parameters.required, ['content'])
+  assert.match(await tool.execute({ content: 'hello' }), /已通过 PushMe 发送/)
+  assert.deepEqual(sent[0], { title: '', content: 'hello', type: 'text' })
+  assert.match(await tool.execute({ title: '报告', content: '**完成**', type: 'markdown' }), /「报告」（markdown）/)
+  assert.deepEqual(sent[1], { title: '报告', content: '**完成**', type: 'markdown' })
+  assert.match(await tool.execute({ content: '<svg></svg>', type: 'svg' }), /只支持 text 或 markdown/)
+  assert.match(await tool.execute({ content: '   ' }), /content 必须是非空字符串/)
+  assert.match(await tool.execute({ content: 'x', type: 'html' }), /只支持 text 或 markdown/)
+  assert.match(await tool.execute({ title: 'fail', content: 'x' }), /发送失败（NO_KEY）：未配置 Key/)
+  assert.equal(sent.length, 3)
+  assert.deepEqual(tool.output.render({}, '完成'), [{ type: 'text', text: '完成' }])
+})

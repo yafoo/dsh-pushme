@@ -141,10 +141,17 @@ window.__ModuleLoader__.load({
       sendMeta: { fontSize: 11, color: C.muted },
       dot: { width: 7, height: 7, borderRadius: '50%', marginTop: 6, flex: '0 0 auto' },
       footerNote: { padding: '0 2px', fontSize: 11.5, color: C.faint },
+      saveBar: {
+        position: 'sticky', bottom: 0, zIndex: 20, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+        padding: '10px 12px', border: `1px solid ${C.stroke}`, borderRadius: 12,
+        background: 'var(--dsw-alias-bg-layer-1, Canvas)',
+        boxShadow: '0 -4px 16px rgba(0, 0, 0, .08)',
+      },
     }
 
     const NOTIFY_OPTIONS = [
-      { key: 'approval', label: '需要确认', desc: '代理请求执行需要你批准的操作时。' },
+      { key: 'approval', label: '需要确认 / 授权', desc: '工具或插件（包括电脑操作）需要你确认、授权时。' },
       { key: 'question', label: '需要回答', desc: '代理通过提问工具向你询问时。' },
       { key: 'started', label: '开始处理', desc: '新一轮代理处理开始时。' },
       { key: 'completed', label: '任务完成', desc: '一轮处理正常结束时。' },
@@ -164,7 +171,11 @@ window.__ModuleLoader__.load({
     ]
 
     const POINT_FORMATS = new Set(['chart', 'echarts', 'svg'])
-    const SEND_LABELS = { test: '测试通知', tokens: 'Token 数据', balance: '余额数据' }
+    const SEND_LABELS = {
+      test: '测试通知', tokens: 'Token 数据', balance: '余额数据', usageSummary: '手动 Token 汇总',
+      usageChart: '手动今日 Token 图表', usageSummaryAuto: '自动 Token 汇总',
+      usageChartAuto: '自动今日 Token 图表', custom: '自定义消息',
+    }
     const BALANCE_STATUS = {
       idle: { label: '尚未查询', tone: 'muted' },
       ok: { label: '余额可用', tone: 'ok' },
@@ -235,6 +246,7 @@ window.__ModuleLoader__.load({
         data: {
           tokens: { ...config.data.tokens, intervalSec: String(config.data.tokens.intervalSec), points: String(config.data.tokens.points) },
           balance: { ...config.data.balance, intervalSec: String(config.data.balance.intervalSec), points: String(config.data.balance.points) },
+          summary: { ...config.data.summary, intervalSec: String(config.data.summary.intervalSec) },
         },
       }
     }
@@ -257,6 +269,10 @@ window.__ModuleLoader__.load({
           intervalSec: readInteger(item.intervalSec, label + '数据间隔（秒）', minInterval, 3600),
           points: readInteger(item.points, label + '数据趋势点数', 2, 60),
         }
+      }
+      data.summary = {
+        enabled: Boolean(draft.data.summary.enabled),
+        intervalSec: readInteger(draft.data.summary.intervalSec, '自动汇总检查间隔（秒）', 60, 86400),
       }
       const patch = {
         enabled: Boolean(draft.enabled),
@@ -358,6 +374,34 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function UsageSummary(props) {
+      const summary = props.summary
+      if (!summary) {
+        return h('div', { style: S.helper }, '点击「读取全部会话」可立即查看；开启自动汇总后也会按下方间隔在后台统计，并显示最近一次结果。读取只在本机进行。')
+      }
+      const coverage = summary.coverage || {}
+      return h(React.Fragment, null,
+        coverage.partial
+          ? h('div', { style: S.errorText }, '有 ' + formatInt(coverage.failed) + ' 个会话读取失败，以下数据不完整，请查看 DSH 日志后重试；不完整的结果不会推送。')
+          : null,
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 } },
+          (Array.isArray(summary.periods) ? summary.periods : []).map(period => h('div', { key: period.key, style: S.statusBox },
+            h('div', { style: { fontSize: 12.5, fontWeight: 650 } }, period.label),
+            h('div', { style: S.bigNumber }, formatInt(period.tokens.total), h('span', { style: S.numberUnit }, 'tokens')),
+            h('div', { style: S.miniGrid },
+              h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatInt(period.tokens.uncachedInput))),
+              h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatInt(period.tokens.output))),
+              h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatInt(period.tokens.cacheRead))),
+              h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatInt(period.tokens.cacheWrite))),
+            ),
+          )),
+        ),
+        h('div', { style: S.helper }, '统计时间：' + timeText(summary.computedAt) + (summary.timeZone ? ' · 时区 ' + summary.timeZone : '')
+          + ' · 已读取 ' + formatInt(coverage.scanned) + ' / ' + formatInt(coverage.total) + ' 个会话'),
+        h('div', { style: S.helper }, '口径：读取 DSH 全部逻辑会话的提供方上报用量，四项之和为总量。每个会话只计自己的事件，不重复计继承历史；重试与流式样本替换遵循 DSH token-meter 规则。今日/昨日/前日、本周/上周与本月是相互重叠的日历范围，不要相加。'),
+      )
+    }
+
     function PushmeSettingsView() {
       const [snapshot, setSnapshot] = React.useState(null)
       const [draft, setDraft] = React.useState(null)
@@ -365,6 +409,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(null)
       const [dirty, setDirty] = React.useState(false)
       const [message, setMessage] = React.useState(null)
+      const [usageSummary, setUsageSummary] = React.useState(null)
 
       async function load(resetDraft) {
         if (resetDraft) setLoading(true)
@@ -374,6 +419,7 @@ window.__ModuleLoader__.load({
           if (resetDraft) {
             setDraft(toDraft(data.config))
             setDirty(false)
+            if (data.status?.usageSummary?.lastSummary) setUsageSummary(data.status.usageSummary.lastSummary)
           }
           if (resetDraft) setMessage(null)
         } catch (error) {
@@ -390,7 +436,11 @@ window.__ModuleLoader__.load({
           if (!alive) return
           try {
             const data = await api('/status')
-            if (alive) setSnapshot(data)
+            if (alive) {
+              setSnapshot(data)
+              const latest = data.status?.usageSummary?.lastSummary
+              if (latest) setUsageSummary(previous => !previous || latest.computedAt >= previous.computedAt ? latest : previous)
+            }
           } catch {
             // A transient status refresh failure must not wipe an in-progress form.
           }
@@ -481,6 +531,32 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function onUsageSummary(send) {
+        if (locked) return
+        setBusy(send ? 'usagePush' : 'usage')
+        setMessage(null)
+        try {
+          const data = await api('/usage-summary', { send })
+          setUsageSummary(data.summary)
+          if (send) {
+            setSnapshot(data)
+            if (data.result && data.result.ok) {
+              setMessage({ kind: 'Success', text: 'Token 消耗汇总和今日柱状图已推送到 PushMe。' })
+            } else {
+              setMessage({ kind: 'Error', text: 'Token 汇总推送未全部完成：' + errorText(data.result && data.result.error) })
+            }
+          } else if (data.summary.coverage && data.summary.coverage.partial) {
+            setMessage({ kind: 'Warn', text: '汇总已读取，但有 ' + formatInt(data.summary.coverage.failed) + ' 个会话读取失败，结果不完整。' })
+          } else {
+            setMessage({ kind: 'Success', text: '已读取全部会话的 Token 消耗汇总。' })
+          }
+        } catch (error) {
+          setMessage({ kind: 'Error', text: (send ? '推送 Token 汇总失败：' : '读取 Token 汇总失败：') + errorText(error) })
+        } finally {
+          setBusy(null)
+        }
+      }
+
       if (loading) return h('div', { style: S.root }, h('div', { style: S.helper }, '正在加载 PushMe 推送设置…'))
       if (!draft || !snapshot) {
         return h('div', { style: S.root },
@@ -550,6 +626,7 @@ window.__ModuleLoader__.load({
       }
 
       const recent = Array.isArray(status.recentSends) ? status.recentSends.slice(0, 6) : []
+      const summaryStatus = status.usageSummary || {}
 
       return h('div', { style: S.root },
         h('div', { style: S.header },
@@ -562,12 +639,6 @@ window.__ModuleLoader__.load({
 
         message ? h(Notice, { kind: message.kind }, message.text) : null,
         snapshot.loadWarning ? h(Notice, { kind: 'Warn' }, snapshot.loadWarning + ' 保存一次设置即可修复。') : null,
-
-        h('div', { style: S.actions },
-          h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked ? { opacity: 0.6, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onSave }, busy === 'save' ? '保存中…' : '保存设置'),
-          h('button', { type: 'button', style: { ...S.btn, ...(locked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onTest }, busy === 'test' ? '发送中…' : '发送测试通知'),
-          dirty ? h('span', { style: S.dirty }, '● 有未保存的更改') : h('span', { style: { ...S.helper, fontSize: 11.5 } }, '设置已同步'),
-        ),
 
         h('section', { style: S.card },
           h('div', { style: S.cardHead },
@@ -624,7 +695,7 @@ window.__ModuleLoader__.load({
               h('option', { value: 'text' }, '纯文本（text）'),
               h('option', { value: 'markdown' }, 'Markdown（markdown）'),
             ),
-            h('p', { style: S.helper }, '用于任务状态通知和测试通知。Token 与余额数据消息在下方各自选择类型。'),
+            h('p', { style: S.helper }, '用于任务状态通知、测试通知和自动 Token 汇总（均为会弹出手机通知的普通消息）。Token 与余额数据消息在下方各自选择类型。'),
           ),
         ),
 
@@ -662,6 +733,41 @@ window.__ModuleLoader__.load({
         h('section', { style: S.card },
           h('div', { style: S.cardHead },
             h('div', { style: S.cardHeadText },
+              h('div', { style: S.cardTitle }, '全部会话 Token 消耗汇总'),
+              h('div', { style: S.cardDesc }, '自动或按需读取 DSH 会话日志，汇总今日、昨日、前日、本周、本月和上周的全部会话 Token 消耗；不是仅当前会话，也不是官方账户账单。'),
+            ),
+            h('div', { style: S.actions },
+              h('button', { type: 'button', style: { ...S.btn, ...(locked ? S.dim : {}) }, disabled: locked, onClick: () => onUsageSummary(false) }, busy === 'usage' ? '读取中…' : usageSummary ? '重新读取' : '读取全部会话'),
+              h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked || !usageSummary ? S.dim : {}) }, disabled: locked || !usageSummary, onClick: () => onUsageSummary(true) }, busy === 'usagePush' ? '推送中…' : '推送汇总'),
+            ),
+          ),
+          h('div', { style: S.dataBox },
+            h(Checkbox, {
+              boxed: false, checked: draft.data.summary.enabled, disabled: locked,
+              label: '自动推送 Token 消耗汇总',
+              description: '按上方 text / markdown 格式发送普通汇总通知，并单独发送一条 PushMe 柱状图数据消息展示今日总量；普通通知会触发手机通知。',
+              onChange: checked => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, enabled: checked } } })),
+            }),
+            h('label', { style: S.field },
+              h('span', { style: S.fieldLabel }, '自动汇总检查间隔（秒，60–86400）'),
+              h('input', {
+                type: 'number', min: 60, max: 86400, step: 1, value: draft.data.summary.intervalSec, disabled: locked,
+                style: { ...S.input, ...(locked ? S.dim : {}) },
+                onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, intervalSec: event.target.value } } })),
+              }),
+            ),
+            h('p', { style: S.helper }, '每次检查都重新统计今日；昨日、前日、本周、上周和本月在当天首次完整扫描后按日缓存，跨天或跨周/月时重新汇总。普通汇总只在六项数据或通知格式变化时发送；今日总量另发一条柱状图，以 YYYY-MM-DD 为标签，同日更新数值、跨日自动追加。两者分别去重，失败时只重试未成功的一路；读取不完整时至少等待一个间隔再重试。'),
+          ),
+          h(UsageSummary, { summary: usageSummary }),
+          h('div', { style: S.helper }, '自动汇总：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动汇总）')
+            + ' · 上次检查：' + timeText(summaryStatus.lastCheckedAt) + ' · 上次自动发送：' + timeText(summaryStatus.lastSentAt)),
+          summaryStatus.lastError ? h('div', { style: S.errorText }, '自动汇总最近异常：' + summaryStatus.lastError) : null,
+          h('p', { style: S.helper }, '「推送汇总」会重新读取最新数据，并立即手动发送普通汇总通知和今日柱状图，不受自动汇总间隔或各通知节点勾选限制；仍需已启用、已保存 Push Key。手动发送成功也会更新对应消息的自动去重基准。'),
+        ),
+
+        h('section', { style: S.card },
+          h('div', { style: S.cardHead },
+            h('div', { style: S.cardHeadText },
               h('div', { style: S.cardTitle }, '运行状态'),
               h('div', { style: S.cardDesc }, '状态每 8 秒自动刷新；这里只显示计数、余额摘要和最近发送结果，不显示 Push Key。'),
             ),
@@ -688,6 +794,11 @@ window.__ModuleLoader__.load({
         ),
 
         h('div', { style: S.footerNote }, 'DeepSeek Harness · PushMe 通知与数据推送插件。测试通知仅发送普通通知，不会修改 Token 或余额历史。'),
+        h('div', { style: S.saveBar },
+          h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked ? { opacity: 0.6, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onSave }, busy === 'save' ? '保存中…' : '保存设置'),
+          h('button', { type: 'button', style: { ...S.btn, ...(locked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onTest }, busy === 'test' ? '发送中…' : '发送测试通知'),
+          dirty ? h('span', { style: S.dirty }, '● 有未保存的更改') : h('span', { style: { ...S.helper, fontSize: 11.5 } }, '设置已同步'),
+        ),
       )
     }
 
