@@ -23,6 +23,7 @@ import {
   buildNotification,
   buildTokenMessage,
   cleanDetail,
+  formatMoney,
   shortSession,
 } from '../lib/format.js'
 
@@ -228,6 +229,10 @@ test('token messages serialize all five PushMe data formats', () => {
   assert.match(markdown.content, /输出：20/)
   assert.match(markdown.content, /缓存读取：30/)
   assert.match(markdown.content, /会话：session-/)
+  const tokenLines = markdown.content.split('\n')
+  assert.equal(tokenLines.length, 7)
+  assert.ok(tokenLines.slice(0, -1).every(line => line.startsWith('> ') && line.endsWith('  ')))
+  assert.equal(tokenLines.at(-1).endsWith(' '), false)
   assert.equal(buildTokenMessage('chart', snapshot, history, 3).content, 'line|3::100,120,150')
   const option = JSON.parse(buildTokenMessage('echarts', snapshot, history, 3).content)
   assert.equal(option.animation, false)
@@ -259,13 +264,36 @@ test('balance messages use official wallet snapshots in all formats', () => {
   const snapshot = { currency: 'CNY', total: '10.35', toppedUp: '10.15', bonus: '0.20', updatedAt: 1_800_000_000_000 }
   const history = [{ value: 12.35 }]
   assert.equal(buildBalanceMessage('data', snapshot, history, 4).content, '10.35')
-  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /可用余额\*\*：¥10.35/)
-  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /充值余额：¥10.15/)
-  assert.match(buildBalanceMessage('markdata', snapshot, history, 4).content, /赠金余额：¥0.20/)
+  const markdown = buildBalanceMessage('markdata', snapshot, history, 4).content
+  assert.match(markdown, /可用余额\*\*：¥10.35/)
+  assert.match(markdown, /充值余额：¥10.15/)
+  assert.match(markdown, /赠金余额：¥0.20/)
+  const balanceLines = markdown.split('\n')
+  assert.equal(balanceLines.length, 6)
+  assert.ok(balanceLines.slice(0, -1).every(line => line.startsWith('> ') && line.endsWith('  ')))
+  assert.equal(balanceLines.at(-1).endsWith(' '), false)
   assert.equal(buildBalanceMessage('chart', snapshot, history, 4).content, 'line|4::12.35,10.35')
   assert.deepEqual(JSON.parse(buildBalanceMessage('echarts', snapshot, history, 4).content).series[0].data, [12.35, 10.35])
   const svg = buildBalanceMessage('svg', snapshot, history, 4).content
   assert.match(svg, />¥10\.35</)
   assert.match(svg, /<polyline/)
   assert.throws(() => buildBalanceMessage('chart', { total: null }, history, 4), RangeError)
+})
+
+test('balance markdata displays cents without changing raw wallet precision', () => {
+  const snapshot = {
+    currency: 'CNY', total: '10.3451', toppedUp: '10.1250', bonus: '0.2201', updatedAt: 1_800_000_000_000,
+  }
+  assert.equal(formatMoney('CNY', '9.999'), '¥10.00')
+  assert.equal(formatMoney('USD', '1.005'), '$1.01')
+  const markdown = buildBalanceMessage('markdata', snapshot, [{ value: 10.3451 }], 4).content
+  assert.match(markdown, /可用余额\*\*：¥10\.35/)
+  assert.match(markdown, /充值余额：¥10\.13/)
+  assert.match(markdown, /赠金余额：¥0\.22/)
+  assert.equal(buildBalanceMessage('data', snapshot, [{ value: 10.3451 }], 4).content, '10.3451')
+  assert.equal(normalizeBalance(
+    [{ currency: 'CNY', balance: '10.1250' }],
+    [{ currency: 'CNY', balance: '0.2201' }],
+    1_800_000_000_000,
+  ).total, '10.3451')
 })
