@@ -756,7 +756,7 @@ window.__ModuleLoader__.load({
                 onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, intervalSec: event.target.value } } })),
               }),
             ),
-            h('p', { style: S.helper }, '每次检查都重新统计今日；昨日、前日、本周、上周和本月在当天首次完整扫描后按日缓存，跨天或跨周/月时重新汇总。普通汇总只在六项数据或通知格式变化时发送；今日总量另发一条柱状图，以 YYYY-MM-DD 为标签，同日更新数值、跨日自动追加。两者分别去重，失败时只重试未成功的一路；读取不完整时至少等待一个间隔再重试。'),
+            h('p', { style: S.helper }, '每次检查都重新统计今日；昨日、前日、本周、上周和本月在当天首次完整扫描后按日缓存，跨天或跨周/月时重新汇总。普通汇总只在六项数据或通知格式变化时发送；今日总量另发一条柱状图，以两位日期 DD 为标签，同日更新数值、跨日自动追加。两者分别去重，失败时只重试未成功的一路；读取不完整时至少等待一个间隔再重试。'),
           ),
           h(UsageSummary, { summary: usageSummary }),
           h('div', { style: S.helper }, '自动汇总：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动汇总）')

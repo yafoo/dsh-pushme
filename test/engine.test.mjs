@@ -426,8 +426,7 @@ function usageSummaryAt(now, total) {
 }
 
 function usageDayLabel(time) {
-  const date = new Date(time)
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+  return String(new Date(time).getDate()).padStart(2, '0')
 }
 
 const summaryOnly = () => configure({
@@ -500,7 +499,7 @@ test('automatic usage summary sends on change, skips unchanged checks and restor
   assert.equal(restartedScans, 2)
   assert.equal(restarted.sent.length, 1, 'a new day pushes only the new today bar when the digest totals are unchanged')
   assert.equal(restarted.sent[0].message.type, 'chart')
-  assert.equal(restarted.sent[0].message.content, 'bar|30::250|2027-01-16')
+  assert.equal(restarted.sent[0].message.content, 'bar|30::250|16')
   restarted.engine.dispose()
 })
 

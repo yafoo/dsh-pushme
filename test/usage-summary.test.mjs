@@ -158,14 +158,14 @@ test('collect reads every logical session, reports partial failures and formats 
 
   const chart = buildTodayUsageChartMessage(complete)
   const computed = new Date(complete.computedAt)
-  const label = [computed.getFullYear(), String(computed.getMonth() + 1).padStart(2, '0'), String(computed.getDate()).padStart(2, '0')].join('-')
+  const label = String(computed.getDate()).padStart(2, '0')
   assert.deepEqual(chart, {
     title: '[i] DSH Token 今日消耗',
     content: `bar|30::3670|${label}`,
     type: 'chart',
   })
   assert.equal(buildTodayUsageChartMessage({ ...complete, computedAt: new Date(2026, 11, 28, 0, 1).getTime() }).content,
-    'bar|30::3670|2026-12-28', 'a new local day uses a new label with the same fixed chart title')
+    'bar|30::3670|28', 'a new local day uses a new two-digit label with the same fixed chart title')
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, periods: [] }), /缺少有效的今日总量/)
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, computedAt: 'invalid' }), /缺少有效的统计时间/)
 
