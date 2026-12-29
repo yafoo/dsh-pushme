@@ -1,6 +1,6 @@
 # 发布到 npm 与 dsh-market
 
-> 更新于 2026-12-28。本文按公开的 [dsh-market README](https://github.com/dsh-market/dsh-market)、[awesome-dsh-plugin 投稿指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 和 [DSH 打包文档](https://deepseek-harness.github.io/deepseek-harness/develop/basic/publish) 整理。dsh-market / awesome-dsh-plugin 是社区项目，不是 DeepSeek 官方审核或内置市场；规则可能变化，提交前请以对方仓库的最新说明为准。
+> 更新于 2026-12-29。本文按公开的 [dsh-market README](https://github.com/dsh-market/dsh-market)、[awesome-dsh-plugin 投稿指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 和 [DSH 打包文档](https://deepseek-harness.github.io/deepseek-harness/develop/basic/publish) 整理。dsh-market / awesome-dsh-plugin 是社区项目，不是 DeepSeek 官方审核或内置市场；规则可能变化，提交前请以对方仓库的最新说明为准。
 
 ## 1. 先分清三个渠道
 
@@ -68,8 +68,8 @@ url: https://github.com/yafoo/dsh-pushme
 name: yafoo/dsh-pushme
 category: notify
 description:
-  en: "Send DeepSeek Harness approvals, task states, token usage and official account balances to PushMe."
-  zh: "把 DeepSeek Harness 的确认、任务状态、Token 用量和官方账户余额推送到 PushMe。"
+  en: "Push DeepSeek Harness confirmations, task states, token usage and official account balance to PushMe, with configurable plain values, text summaries, charts and SVG cards."
+  zh: "把 DeepSeek Harness 的确认、任务状态、Token 用量和官方账户余额推送到 PushMe，支持配置纯数值、文字摘要、图表和 SVG 卡片。"
 ```
 
 投稿要点：
@@ -80,6 +80,8 @@ description:
 - `icon.svg` 是 DSH 设置页图标；awesome 列表的 `icon:` 使用另一个 GitHub 托管的 256×256 PNG 位图 `docs/icon.png`。
 - App Store 式截图放在**本仓库** `package.json` 旁边的 `screenshots.json`，其中只列出 `docs/screenshots/settings.png`。这张图已遮蔽真实用量和余额；不要向 awesome 仓库的公共截图文件添加自己的条目。
 - 维护者会阅读源码并核对每项描述。分类可按维护者建议调整，`notify` 是适合本插件的候选分类。
+
+**当前投稿（2026-12-29）**：[awesome-dsh-plugin PR #27796](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27796)，标题 `Add yafoo/dsh-pushme`，来源分支 `yafoo:add-yafoo-dsh-pushme`（提交 `2c3ad2f6`）。PR 当前为 Open，等待维护者审核与合并；这表示已提交，不表示已收录或通过审核。
 
 ## 5. dsh-market 上架后的验证
 
