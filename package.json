@@ -1,6 +1,6 @@
 {
   "name": "dsh-pushme",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Push DeepSeek Harness approvals, task states, token usage and official wallet balances to PushMe.",
   "license": "MIT",
   "repository": {

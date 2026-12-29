@@ -7,7 +7,7 @@ import {
   createPushmeSendTool,
   createPushmeService,
 } from '../lib/service.js'
-import { createExposureController } from '../lib/index.js'
+import { createExposureController, registerPermissionReminder } from '../lib/index.js'
 
 test('public PushMe service waits for readiness, sends generic messages and exposes no secret', async () => {
   let release
@@ -129,4 +129,59 @@ test('the enabled switch removes and restores the Cordis service and model tool 
   assert.equal(tools.length, 1)
   engine.config.enabled = false
   await controller.sync()
+})
+
+test('permission reminders prepend a global passive observer ahead of the desktop answerer', async () => {
+  const subscriptions = []
+  const ctx = {
+    on(name, listener, options) {
+      subscriptions.push({ name, listener, options })
+      return () => {}
+    },
+  }
+  const observed = []
+  const engine = {
+    notifyUserQuestionRequest(request) {
+      observed.push(request)
+      return true
+    },
+  }
+
+  registerPermissionReminder(ctx, engine)
+
+  assert.equal(subscriptions.length, 1)
+  assert.equal(subscriptions[0].name, 'user-questions/request')
+  assert.deepEqual(subscriptions[0].options, { prepend: true, global: true })
+
+  const request = {
+    agent: { id: 'session-permission' },
+    wait: { callId: 'browser-1' },
+    questions: [{ id: 'access', intent: { kind: 'approval' } }],
+  }
+  let delegated = 0
+  const desktopOutcome = 'allowed-once'
+  assert.equal(await subscriptions[0].listener(request, () => {
+    delegated += 1
+    return Promise.resolve(desktopOutcome)
+  }), desktopOutcome)
+  assert.deepEqual(observed, [request])
+  assert.equal(delegated, 1, 'the reminder never claims or blocks the real answerer')
+
+  const failingEngine = {
+    notifyUserQuestionRequest() {
+      throw new Error('push queue unavailable')
+    },
+  }
+  const failing = []
+  registerPermissionReminder({
+    on(name, listener, options) {
+      failing.push({ name, listener, options })
+    },
+  }, failingEngine)
+  let fallback = 0
+  assert.equal(failing[0].listener(request, () => {
+    fallback += 1
+    return 'rejected'
+  }), 'rejected', 'notification failures do not interrupt the real answerer')
+  assert.equal(fallback, 1)
 })
