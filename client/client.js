@@ -131,6 +131,7 @@ window.__ModuleLoader__.load({
         display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5,
         color: C.text, cursor: 'pointer', whiteSpace: 'nowrap',
       },
+      controlStack: { display: 'flex', flexDirection: 'column', gap: 8 },
       controls: { display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8 },
       compactField: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, width: 86 },
       meta: { fontSize: 10.5, lineHeight: 1.45, color: C.muted, overflowWrap: 'anywhere' },
@@ -390,8 +391,48 @@ window.__ModuleLoader__.load({
       const { label, intervalMin, intervalMax, auto, tip } = spec
       const chart = item.format === 'chart' || item.format === 'echarts'
       const pointsUsed = item.format === 'svg' || (chart && item.chartType !== 'pie')
-      return h('div', { style: S.controls },
-        h('label', { style: { ...S.toggle, minHeight: 30 }, title: tip },
+      return h('div', { style: S.controlStack },
+        h('div', { style: S.controls },
+          h('label', { style: { ...S.compactField, width: 106 } },
+            h('span', { style: S.fieldLabel }, '展示方式'),
+            h('select', {
+              value: displayFormat(item.format), disabled, 'aria-label': label + '展示方式',
+              style: { ...S.select, ...(disabled ? S.disabled : {}) },
+              onChange: event => onUpdate({ format: event.target.value }),
+            }, DATA_FORMATS.map(format => h('option', { key: format.value, value: format.value }, format.label))),
+          ),
+          chart
+            ? h('label', { style: { ...S.compactField, width: 92 } },
+                h('span', { style: S.fieldLabel }, '图表类型'),
+                h('select', {
+                  value: item.chartType || 'line', disabled, 'aria-label': label + '图表类型',
+                  style: { ...S.select, ...(disabled ? S.disabled : {}) },
+                  onChange: event => onUpdate({ chartType: event.target.value }),
+                }, CHART_TYPES.map(type => h('option', { key: type.value, value: type.value }, type.label))),
+              )
+            : null,
+          h('label', { style: { ...S.compactField, width: 78 } },
+            h('span', { style: S.fieldLabel }, '间隔（秒）'),
+            h('input', {
+              type: 'number', min: intervalMin, max: intervalMax, step: 1, value: item.intervalSec, disabled,
+              'aria-label': label + '间隔（秒）',
+              style: { ...S.input, ...(disabled ? S.disabled : {}) },
+              onChange: event => onUpdate({ intervalSec: event.target.value }),
+            }),
+          ),
+          pointsUsed
+            ? h('label', { style: { ...S.compactField, width: 60 } },
+                h('span', { style: S.fieldLabel }, '点数'),
+                h('input', {
+                  type: 'number', min: 2, max: 60, step: 1, value: item.points, disabled,
+                  'aria-label': label + '趋势点数',
+                  style: { ...S.input, ...(disabled ? S.disabled : {}) },
+                  onChange: event => onUpdate({ points: event.target.value }),
+                }),
+              )
+            : null,
+        ),
+        h('label', { style: { ...S.toggle, minHeight: 22 }, title: tip },
           h('input', {
             type: 'checkbox', checked: Boolean(item.enabled), disabled,
             style: { ...S.checkbox, ...(disabled ? S.disabled : {}) },
@@ -399,44 +440,6 @@ window.__ModuleLoader__.load({
           }),
           auto,
         ),
-        h('label', { style: { ...S.compactField, width: 106 } },
-          h('span', { style: S.fieldLabel }, '展示方式'),
-          h('select', {
-            value: displayFormat(item.format), disabled, 'aria-label': label + '展示方式',
-            style: { ...S.select, ...(disabled ? S.disabled : {}) },
-            onChange: event => onUpdate({ format: event.target.value }),
-          }, DATA_FORMATS.map(format => h('option', { key: format.value, value: format.value }, format.label))),
-        ),
-        chart
-          ? h('label', { style: { ...S.compactField, width: 92 } },
-              h('span', { style: S.fieldLabel }, '图表类型'),
-              h('select', {
-                value: item.chartType || 'line', disabled, 'aria-label': label + '图表类型',
-                style: { ...S.select, ...(disabled ? S.disabled : {}) },
-                onChange: event => onUpdate({ chartType: event.target.value }),
-              }, CHART_TYPES.map(type => h('option', { key: type.value, value: type.value }, type.label))),
-            )
-          : null,
-        h('label', { style: { ...S.compactField, width: 78 } },
-          h('span', { style: S.fieldLabel }, '间隔（秒）'),
-          h('input', {
-            type: 'number', min: intervalMin, max: intervalMax, step: 1, value: item.intervalSec, disabled,
-            'aria-label': label + '间隔（秒）',
-            style: { ...S.input, ...(disabled ? S.disabled : {}) },
-            onChange: event => onUpdate({ intervalSec: event.target.value }),
-          }),
-        ),
-        pointsUsed
-          ? h('label', { style: { ...S.compactField, width: 60 } },
-              h('span', { style: S.fieldLabel }, '点数'),
-              h('input', {
-                type: 'number', min: 2, max: 60, step: 1, value: item.points, disabled,
-                'aria-label': label + '趋势点数',
-                style: { ...S.input, ...(disabled ? S.disabled : {}) },
-                onChange: event => onUpdate({ points: event.target.value }),
-              }),
-            )
-          : null,
       )
     }
 
@@ -780,17 +783,6 @@ window.__ModuleLoader__.load({
                 onChange: event => edit(previous => ({ ...previous, group: event.target.value })),
               }),
             ),
-            h('label', { style: S.field },
-              h('span', { style: S.fieldLabel }, '通知格式'),
-              h('select', {
-                value: draft.notificationType, disabled: locked, 'aria-label': '会话事件通知格式',
-                style: { ...S.select, ...(locked ? S.disabled : {}) },
-                onChange: event => edit(previous => ({ ...previous, notificationType: event.target.value })),
-              },
-                h('option', { value: 'text' }, '纯文本（text）'),
-                h('option', { value: 'markdown' }, 'Markdown'),
-              ),
-            ),
           ),
           h('div', { style: S.meta }, '生效地址：' + savedConfig.effectiveEndpoint),
         ),
@@ -820,6 +812,19 @@ window.__ModuleLoader__.load({
                   option.label,
                 )
               }),
+            ),
+            h('div', { style: S.controls },
+              h('label', { style: { ...S.compactField, width: 106 } },
+                h('span', { style: S.fieldLabel }, '展示方式'),
+                h('select', {
+                  value: draft.notificationType, disabled: locked, 'aria-label': '会话事件展示方式',
+                  style: { ...S.select, ...(locked ? S.disabled : {}) },
+                  onChange: event => edit(previous => ({ ...previous, notificationType: event.target.value })),
+                },
+                  h('option', { value: 'text' }, '纯文本（text）'),
+                  h('option', { value: 'markdown' }, 'Markdown'),
+                ),
+              ),
             ),
             h('div', { style: S.meta }, '最近：' + recentNotification),
           ),
