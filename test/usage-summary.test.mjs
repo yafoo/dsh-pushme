@@ -5,6 +5,7 @@ import {
   USAGE_TODAY_CHART_POINTS,
   USAGE_TODAY_CHART_TITLE,
   buildTodayUsageChartMessage,
+  buildTodayUsageMessage,
   collectUsageSummary,
   foldTokenContributions,
   summarizeSessionLogs,
@@ -27,6 +28,17 @@ const attempt = (time, turn, step, usage) => ({
     stream: [
       { type: 'text', time, text: 'ignored' },
       { type: 'chunk', time, chunk: { type: 'usage', usage } },
+    ],
+  },
+})
+
+const finishedAttempt = (time, turn, step, usage) => ({
+  ...attempt(time, turn, step, usage),
+  data: {
+    ...attempt(time, turn, step, usage).data,
+    stream: [
+      { type: 'chunk', time, chunk: { type: 'usage', usage } },
+      { type: 'chunk', time, chunk: { type: 'finish', reason: 'stop' } },
     ],
   },
 })
@@ -78,6 +90,28 @@ test('session fold ignores inherited history, replaces stream samples by delta a
   ])
   assert.deepEqual(contributions.map(item => Object.values(item.delta).reduce((sum, value) => sum + value, 0)), [135, 67, 48, 16])
   assert.ok(contributions.every(item => item.time === time))
+})
+
+test('session fold opens a new total after a finished attempt in the same step', () => {
+  const time = new Date(2026, 11, 27, 1).getTime()
+  const contributions = foldTokenContributions({
+    events: [
+      attempt(time, 1, 1, rawUsage(100, 10)),
+      attempt(time, 1, 1, rawUsage(120, 15)),
+      finishedAttempt(time, 1, 1, rawUsage(120, 15)),
+      attempt(time, 1, 1, rawUsage(30, 5)),
+      finishedAttempt(time, 1, 1, rawUsage(30, 5)),
+      finishedAttempt(time, 1, 1, rawUsage(30, 5)),
+      attempt(time, 1, 1, rawUsage(7, 3)),
+    ],
+  })
+  assert.deepEqual(contributions.map(item => item.delta), [
+    { uncachedInput: 100, output: 10, cacheRead: 0, cacheWrite: 0 },
+    { uncachedInput: 20, output: 5, cacheRead: 0, cacheWrite: 0 },
+    { uncachedInput: 30, output: 5, cacheRead: 0, cacheWrite: 0 },
+    { uncachedInput: 30, output: 5, cacheRead: 0, cacheWrite: 0 },
+    { uncachedInput: 7, output: 3, cacheRead: 0, cacheWrite: 0 },
+  ], 'a finish closes its replacement slot; the next same-step sample starts a new total, even if the total matches')
 })
 
 test('summary counts only today, attributes retries to event time and never double counts or drops buckets', () => {
@@ -175,4 +209,59 @@ test('collect reads every logical session, reports partial failures and builds o
   assert.throws(() => buildTodayUsageChartMessage({ ...complete, computedAt: 'invalid' }), /缺少有效的统计时间/)
 
   await assert.rejects(() => collectUsageSummary(null, { now }), error => error.code === 'USAGE_SOURCE_UNAVAILABLE')
+})
+
+test('today usage supports every PushMe message type and SVG declares its full canvas size', () => {
+  const summary = {
+    computedAt: new Date(2026, 11, 27, 12).getTime(),
+    periods: [{
+      key: 'today',
+      tokens: {
+        total: 3_670_000,
+        uncachedInput: 1_259_000,
+        output: 311_000,
+        cacheRead: 2_000_000,
+        cacheWrite: 100_000,
+      },
+    }],
+  }
+  const data = buildTodayUsageMessage(summary, 'data')
+  assert.deepEqual(data, { title: '[i] DSH Token 今日消耗', content: '3.67', type: 'data' })
+
+  const markdata = buildTodayUsageMessage(summary, 'markdata')
+  assert.equal(markdata.type, 'markdata')
+  assert.match(markdata.content, /今日 Token\*\*：3\.67M/)
+  assert.match(markdata.content, /未缓存输入：1\.26M/)
+  assert.match(markdata.content, /输出：0\.311M/)
+  assert.match(markdata.content, /统计日期：2026-12-27/)
+
+  assert.deepEqual(buildTodayUsageMessage(summary), buildTodayUsageMessage(summary, 'chart'))
+  assert.equal(buildTodayUsageMessage(summary, 'chart').content, 'bar|30::4|27')
+  assert.equal(buildTodayUsageMessage(summary, 'chart', 'line').content, 'line|30::4|27')
+  assert.equal(buildTodayUsageMessage(summary, 'chart', 'pie').content,
+    'pie|4::1259000|未缓存输入,311000|输出,2000000|缓存读,100000|缓存写')
+
+  const echarts = buildTodayUsageMessage(summary, 'echarts')
+  assert.equal(echarts.type, 'echarts')
+  const option = JSON.parse(echarts.content)
+  assert.equal(option.series[0].type, 'bar')
+  assert.deepEqual(option.series[0].data, [1.259, 0.311, 2, 0.1])
+  assert.match(option.title.subtext, /2026-12-27 · 合计 3\.67M/)
+  assert.equal(JSON.parse(buildTodayUsageMessage(summary, 'echarts', 'line').content).series[0].type, 'line')
+  const pie = JSON.parse(buildTodayUsageMessage(summary, 'echarts', 'pie').content)
+  assert.equal(pie.series[0].type, 'pie')
+  assert.deepEqual(pie.series[0].data, [
+    { name: '未缓存输入', value: 1_259_000 }, { name: '输出', value: 311_000 },
+    { name: '缓存读', value: 2_000_000 }, { name: '缓存写', value: 100_000 },
+  ])
+
+  const svg = buildTodayUsageMessage(summary, 'svg')
+  assert.equal(svg.type, 'svg')
+  assert.match(svg.content, /<svg [^>]*width="1080" height="528" viewBox="0 0 1080 528"/)
+  assert.match(svg.content, /<rect width="1080" height="528"/)
+  assert.match(svg.content, /3\.67M/)
+  assert.match(svg.content, /2026-12-27/)
+  assert.doesNotMatch(svg.content, /NaN|undefined/)
+  assert.throws(() => buildTodayUsageMessage(summary, 'html'), /Unknown summary format/)
+  assert.throws(() => buildTodayUsageMessage(summary, 'chart', 'radar'), /chartType for summary/)
 })

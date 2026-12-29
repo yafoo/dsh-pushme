@@ -7,6 +7,7 @@ import {
   createPushmeSendTool,
   createPushmeService,
 } from '../lib/service.js'
+import { createExposureController } from '../lib/index.js'
 
 test('public PushMe service waits for readiness, sends generic messages and exposes no secret', async () => {
   let release
@@ -70,4 +71,62 @@ test('model send tool exposes only text/markdown notifications and renders actio
   assert.match(await tool.execute({ title: 'fail', content: 'x' }), /发送失败（NO_KEY）：未配置 Key/)
   assert.equal(sent.length, 3)
   assert.deepEqual(tool.output.render({}, '完成'), [{ type: 'text', text: '完成' }])
+})
+
+test('the enabled switch removes and restores the Cordis service and model tool without duplicates', async () => {
+  const events = []
+  const tools = []
+  const dispatches = []
+  const service = { name: 'dsh-pushme' }
+  const ctx = {
+    provide(name, value) {
+      assert.equal(name, PUSHME_SERVICE)
+      assert.equal(value, service)
+      events.push('provide')
+      dispatches.push(async () => {
+        await Promise.resolve()
+        events.push('unprovide')
+      })
+      return dispatches.at(-1)
+    },
+    inject(deps, callback) {
+      assert.deepEqual(deps, ['tools'])
+      events.push('inject')
+      callback({ tools: { register(tool) { tools.push(tool) } } })
+      assert.equal(tools[0].name, PUSHME_SEND_TOOL)
+      return {
+        async dispose() {
+          await Promise.resolve()
+          events.push('untool')
+          tools.length = 0
+        },
+      }
+    },
+  }
+  const engine = { config: { enabled: false } }
+  const controller = createExposureController(ctx, engine, service)
+
+  await controller.sync()
+  assert.deepEqual(events, [], 'a disabled plugin neither provides nor registers')
+
+  engine.config.enabled = true
+  await controller.sync()
+  assert.deepEqual(events, ['provide', 'inject'])
+  assert.equal(tools.length, 1)
+  await controller.sync()
+  assert.deepEqual(events, ['provide', 'inject'], 'enabling twice does not create duplicate registrations')
+
+  engine.config.enabled = false
+  await controller.sync()
+  assert.deepEqual(events, ['provide', 'inject', 'untool', 'unprovide'])
+  assert.equal(tools.length, 0)
+  await controller.sync()
+  assert.equal(events.length, 4, 'disabling twice does not dispose another owner\'s registration')
+
+  engine.config.enabled = true
+  await controller.sync()
+  assert.deepEqual(events, ['provide', 'inject', 'untool', 'unprovide', 'provide', 'inject'])
+  assert.equal(tools.length, 1)
+  engine.config.enabled = false
+  await controller.sync()
 })

@@ -15,175 +15,183 @@ window.__ModuleLoader__.load({
       muted: 'var(--dsw-alias-label-secondary, #667085)',
       faint: 'var(--dsw-alias-label-tertiary, #98a2b3)',
       border: 'var(--dsw-alias-border-l2, rgba(127,127,127,.24))',
-      card: 'var(--dsw-alias-settings-card-fill, rgba(127,127,127,.06))',
-      stroke: 'var(--dsw-alias-settings-card-stroke, rgba(127,127,127,.20))',
-      hover: 'var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12))',
+      card: 'var(--dsw-alias-settings-card-fill, rgba(127,127,127,.05))',
+      stroke: 'var(--dsw-alias-settings-card-stroke, rgba(127,127,127,.18))',
       input: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08))',
       error: 'var(--dsw-alias-state-error-primary, #d92d20)',
       ok: 'var(--dsw-alias-state-success-primary, #079455)',
       accent: '#4d6bfe',
+      accentSoft: 'rgba(77,107,254,.08)',
       warn: '#d97706',
+      brand: '#46BC99',
     }
 
     const S = {
       root: {
-        width: '100%', maxWidth: 920, margin: '0 auto', paddingBottom: 28,
-        display: 'flex', flexDirection: 'column', gap: 14, boxSizing: 'border-box',
-        color: C.text, fontSize: 13, lineHeight: 1.55,
+        width: '100%', maxWidth: 860, margin: '0 auto', paddingBottom: 24,
+        display: 'flex', flexDirection: 'column', gap: 10, boxSizing: 'border-box',
+        color: C.text, fontSize: 12.5, lineHeight: 1.45,
       },
-      header: { display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', padding: '2px 2px 4px' },
-      headerText: { flex: '1 1 280px', minWidth: 0 },
-      title: { margin: 0, fontSize: 19, lineHeight: 1.35, fontWeight: 650, color: C.text },
-      subtitle: { margin: '4px 0 0', fontSize: 12, color: C.muted },
+      header: { display: 'flex', alignItems: 'center', gap: 9, padding: '2px 2px 0', minHeight: 30 },
+      brand: { flex: '0 0 auto', display: 'block' },
+      title: { margin: 0, fontSize: 18, lineHeight: 1.3, fontWeight: 680, color: C.text },
+      headerGap: { flex: 1 },
       card: {
-        display: 'flex', flexDirection: 'column', gap: 12, padding: '16px 18px',
-        border: `1px solid ${C.stroke}`, borderRadius: 12, background: C.card, boxSizing: 'border-box',
+        display: 'flex', flexDirection: 'column', gap: 10, padding: '13px 14px',
+        border: `1px solid ${C.stroke}`, borderRadius: 12, background: C.card,
+        boxSizing: 'border-box', minWidth: 0,
       },
-      cardHead: { display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' },
-      cardHeadText: { flex: '1 1 240px', minWidth: 0 },
-      cardTitle: { fontSize: 15, lineHeight: 1.4, fontWeight: 650, color: C.text },
-      cardDesc: { marginTop: 3, fontSize: 12, color: C.muted },
-      actions: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+      dashboard: {
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+        gap: 10, alignItems: 'stretch',
+      },
+      cardHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 24 },
+      cardTitle: { fontSize: 13.5, lineHeight: 1.3, fontWeight: 680, color: C.text },
+      headText: { flex: '1 1 auto', minWidth: 0 },
       spacer: { flex: 1 },
-      field: { display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 },
-      fieldLabel: { fontSize: 12, fontWeight: 600, color: C.text },
-      fieldRow: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-      helper: { margin: 0, fontSize: 11.5, lineHeight: 1.55, color: C.muted },
-      input: {
-        width: '100%', minWidth: 0, height: 34, padding: '6px 10px', boxSizing: 'border-box',
-        border: `1px solid ${C.border}`, borderRadius: 8, background: C.input,
-        color: C.text, fontSize: 13, fontFamily: 'inherit',
-      },
-      select: {
-        width: '100%', minWidth: 0, height: 34, padding: '5px 8px', boxSizing: 'border-box',
-        border: `1px solid ${C.border}`, borderRadius: 8, background: C.input,
-        color: C.text, fontSize: 13, fontFamily: 'inherit',
-      },
-      btn: {
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-        minHeight: 32, padding: '6px 12px', border: `1px solid ${C.border}`, borderRadius: 8,
-        background: 'transparent', color: C.text, fontSize: 12.5, fontWeight: 550,
-        fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
-      },
-      btnPrimary: {
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-        minHeight: 32, padding: '6px 14px', border: `1px solid ${C.accent}`, borderRadius: 8,
-        background: C.accent, color: '#fff', fontSize: 12.5, fontWeight: 600,
-        fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
-      },
-      btnDanger: {
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        minHeight: 26, padding: '3px 8px', border: `1px solid ${C.error}`, borderRadius: 7,
-        background: 'transparent', color: C.error, fontSize: 11.5, fontFamily: 'inherit',
-        cursor: 'pointer', whiteSpace: 'nowrap',
-      },
-      btnSmall: {
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        minHeight: 26, padding: '3px 9px', border: `1px solid ${C.border}`, borderRadius: 7,
-        background: 'transparent', color: C.text, fontSize: 11.5, fontFamily: 'inherit',
-        cursor: 'pointer', whiteSpace: 'nowrap',
-      },
       badge: {
-        display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 9px',
-        borderRadius: 999, border: '1px solid currentColor', fontSize: 11, fontWeight: 600,
-        whiteSpace: 'nowrap',
+        display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 7px',
+        borderRadius: 999, border: '1px solid currentColor', fontSize: 10.5, fontWeight: 600,
+        lineHeight: 1.55, whiteSpace: 'nowrap',
       },
       toneOk: { color: C.ok },
       toneWarn: { color: C.warn },
       toneMuted: { color: C.muted },
       toneError: { color: C.error },
       notice: {
-        display: 'flex', alignItems: 'flex-start', gap: 8, padding: '9px 11px',
-        borderRadius: 9, border: '1px solid currentColor', fontSize: 12,
+        display: 'flex', padding: '7px 10px', borderRadius: 8,
+        border: '1px solid currentColor', fontSize: 11.5, lineHeight: 1.45,
+        overflowWrap: 'anywhere',
       },
       noticeOk: { color: C.ok, background: 'rgba(7,148,85,.06)' },
       noticeError: { color: C.error, background: 'rgba(217,45,32,.06)' },
-      noticeInfo: { color: C.accent, background: 'rgba(77,107,254,.07)' },
-      noticeWarn: { color: C.warn, background: 'rgba(217,119,6,.07)' },
-      noticeText: { flex: 1, minWidth: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
-      dirty: { fontSize: 11.5, color: C.warn },
-      checkItem: {
-        display: 'flex', alignItems: 'flex-start', gap: 9, padding: '9px 11px',
-        border: `1px solid ${C.border}`, borderRadius: 9, cursor: 'pointer', minWidth: 0,
+      noticeInfo: { color: C.accent, background: C.accentSoft },
+      noticeWarn: { color: C.warn, background: 'rgba(217,119,6,.06)' },
+      formGrid: {
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+        gap: 8, alignItems: 'end',
       },
-      checkbox: { width: 15, height: 15, margin: '3px 0 0', flex: '0 0 auto', accentColor: C.accent, cursor: 'pointer' },
-      checkText: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
-      checkLabel: { fontSize: 12.5, fontWeight: 600, color: C.text },
-      checkDesc: { fontSize: 11.5, lineHeight: 1.45, color: C.muted },
-      checkGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 8 },
-      dataGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 },
-      dataBox: {
-        display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 13px',
-        border: `1px solid ${C.border}`, borderRadius: 10, minWidth: 0, boxSizing: 'border-box',
+      field: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
+      labelRow: { display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', minHeight: 19 },
+      fieldLabel: { fontSize: 11, lineHeight: 1.35, fontWeight: 600, color: C.muted },
+      fieldHint: { fontSize: 10.5, lineHeight: 1.35, color: C.faint },
+      input: {
+        width: '100%', minWidth: 0, height: 30, padding: '4px 8px', boxSizing: 'border-box',
+        border: `1px solid ${C.border}`, borderRadius: 7, background: C.input,
+        color: C.text, fontSize: 12, fontFamily: 'inherit', outline: 'none',
       },
-      dataHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-      dataTitle: { flex: '1 1 auto', fontSize: 13.5, fontWeight: 650 },
-      twoCols: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 9 },
-      dim: { opacity: 0.55 },
-      code: { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 11 },
-      statusGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 10 },
-      statusBox: {
-        display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 13px',
-        border: `1px solid ${C.border}`, borderRadius: 10, minWidth: 0, boxSizing: 'border-box',
+      select: {
+        width: '100%', minWidth: 0, height: 30, padding: '3px 6px', boxSizing: 'border-box',
+        border: `1px solid ${C.border}`, borderRadius: 7, background: C.input,
+        color: C.text, fontSize: 12, fontFamily: 'inherit', outline: 'none',
       },
-      statusHead: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-      statusTitle: { flex: '1 1 auto', fontSize: 13, fontWeight: 650 },
-      bigNumber: { fontSize: 23, lineHeight: 1.2, fontWeight: 700, letterSpacing: '-.02em', overflowWrap: 'anywhere' },
-      numberUnit: { marginLeft: 6, fontSize: 11.5, fontWeight: 500, color: C.muted },
-      miniGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px 10px' },
-      miniLabel: { fontSize: 11, color: C.muted },
-      miniValue: { fontSize: 12, fontWeight: 550, overflowWrap: 'anywhere' },
-      errorText: { fontSize: 11.5, color: C.error, overflowWrap: 'anywhere' },
-      sendList: { display: 'flex', flexDirection: 'column', gap: 0, border: `1px solid ${C.border}`, borderRadius: 10, overflow: 'hidden' },
-      sendRow: { display: 'flex', alignItems: 'flex-start', gap: 8, padding: '8px 11px', minWidth: 0 },
-      sendBody: { flex: 1, minWidth: 0 },
-      sendTitle: { fontSize: 12, fontWeight: 550, overflowWrap: 'anywhere' },
-      sendMeta: { fontSize: 11, color: C.muted },
-      dot: { width: 7, height: 7, borderRadius: '50%', marginTop: 6, flex: '0 0 auto' },
-      footerNote: { padding: '0 2px', fontSize: 11.5, color: C.faint },
+      btn: {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+        minHeight: 28, padding: '4px 10px', border: `1px solid ${C.border}`, borderRadius: 7,
+        background: 'transparent', color: C.text, fontSize: 11.5, fontWeight: 550,
+        fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
+      },
+      btnAccent: {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+        minHeight: 28, padding: '4px 10px', border: `1px solid ${C.accent}`, borderRadius: 7,
+        background: 'transparent', color: C.accent, fontSize: 11.5, fontWeight: 600,
+        fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
+      },
+      btnPrimary: {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+        minHeight: 30, padding: '4px 13px', border: `1px solid ${C.accent}`, borderRadius: 7,
+        background: C.accent, color: '#fff', fontSize: 12, fontWeight: 600,
+        fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
+      },
+      btnText: {
+        border: 'none', background: 'transparent', padding: '0 2px', color: C.muted,
+        fontFamily: 'inherit', fontSize: 10.5, lineHeight: 1.6, cursor: 'pointer', whiteSpace: 'nowrap',
+      },
+      btnDangerText: { color: C.error },
+      disabled: { opacity: 0.5, cursor: 'not-allowed' },
+      metricRow: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minHeight: 35 },
+      metric: { fontSize: 25, lineHeight: 1.15, fontWeight: 720, letterSpacing: '-.02em', overflowWrap: 'anywhere' },
+      metricUnit: { fontSize: 11, color: C.muted, fontWeight: 500 },
+      actions: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' },
+      breakdown: {
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(66px, 1fr))', gap: '5px 8px',
+        paddingTop: 8, borderTop: `1px solid ${C.border}`,
+      },
+      miniLabel: { fontSize: 10.5, lineHeight: 1.35, color: C.muted, whiteSpace: 'nowrap' },
+      miniValue: { fontSize: 11.5, lineHeight: 1.4, fontWeight: 600, overflowWrap: 'anywhere' },
+      empty: { fontSize: 11.5, color: C.muted, paddingTop: 7, borderTop: `1px solid ${C.border}` },
+      chipGrid: { display: 'flex', flexWrap: 'wrap', gap: 6 },
+      chip: {
+        display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px',
+        border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 11.5,
+        lineHeight: 1.45, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap',
+      },
+      checkbox: { width: 14, height: 14, margin: 0, flex: '0 0 auto', accentColor: C.accent, cursor: 'pointer' },
+      toggle: {
+        display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5,
+        color: C.text, cursor: 'pointer', whiteSpace: 'nowrap',
+      },
+      controls: { display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8 },
+      compactField: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, width: 86 },
+      meta: { fontSize: 10.5, lineHeight: 1.45, color: C.muted, overflowWrap: 'anywhere' },
+      errorText: { fontSize: 10.5, lineHeight: 1.45, color: C.error, overflowWrap: 'anywhere' },
+      count: { fontSize: 10.5, color: C.muted, whiteSpace: 'nowrap' },
+      link: { color: C.accent, fontSize: 10.5, textDecoration: 'none', whiteSpace: 'nowrap' },
       saveBar: {
         position: 'sticky', bottom: 0, zIndex: 20, boxSizing: 'border-box',
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-        padding: '10px 12px', border: `1px solid ${C.stroke}`, borderRadius: 12,
+        display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap',
+        padding: '8px 10px', border: `1px solid ${C.stroke}`, borderRadius: 11,
         background: 'var(--dsw-alias-bg-layer-1, Canvas)',
-        boxShadow: '0 -4px 16px rgba(0, 0, 0, .08)',
+        boxShadow: '0 -3px 12px rgba(0, 0, 0, .07)',
       },
+      saveState: { fontSize: 11, color: C.muted },
+      dirty: { fontSize: 11, color: C.warn, fontWeight: 600 },
     }
 
     const NOTIFY_OPTIONS = [
-      { key: 'approval', label: '需要确认 / 授权', desc: '工具或插件（包括电脑操作）需要你确认、授权时。' },
+      { key: 'approval', label: '需要确认', desc: '工具或插件（包括电脑操作）需要确认、授权时。' },
       { key: 'question', label: '需要回答', desc: '代理通过提问工具向你询问时。' },
       { key: 'started', label: '开始处理', desc: '新一轮代理处理开始时。' },
       { key: 'completed', label: '任务完成', desc: '一轮处理正常结束时。' },
       { key: 'failed', label: '任务失败', desc: '一轮处理因错误结束时。' },
       { key: 'aborted', label: '任务中止', desc: '一轮处理被中止时。' },
       { key: 'blocked', label: '任务受阻', desc: '一轮处理被阻塞、需要处理阻碍时。' },
-      { key: 'maxTokens', label: '达到输出上限', desc: '一轮回复因达到 max tokens 上限而结束。' },
-      { key: 'toolFailed', label: '工具执行失败', desc: '某个工具返回错误时；可能比较频繁。' },
+      { key: 'maxTokens', label: '输出上限', desc: '一轮回复因达到 max tokens 上限而结束。' },
+      { key: 'toolFailed', label: '工具失败', desc: '某个工具返回错误时；可能比较频繁。' },
     ]
 
     const DATA_FORMATS = [
-      { value: 'data', label: '纯数据（data）' },
-      { value: 'markdata', label: 'Markdown 数据（markdata）' },
-      { value: 'chart', label: '折线图（chart）' },
-      { value: 'echarts', label: 'ECharts 图表（echarts）' },
-      { value: 'svg', label: 'SVG 卡片（svg）' },
+      { value: 'data', label: '纯数值' },
+      { value: 'markdata', label: '文字摘要' },
+      { value: 'chart', label: '图表' },
+      { value: 'svg', label: 'SVG 卡片' },
     ]
 
-    const POINT_FORMATS = new Set(['chart', 'echarts', 'svg'])
+    const CHART_TYPES = [
+      { value: 'line', label: '折线图' },
+      { value: 'bar', label: '柱状图' },
+      { value: 'pie', label: '饼图' },
+    ]
     const SEND_LABELS = {
-      test: '测试通知', tokens: 'Token 数据', balance: '余额数据', usageSummary: '手动 Token 汇总',
-      usageChart: '手动今日 Token 图表', usageSummaryAuto: '自动 Token 汇总',
-      usageChartAuto: '自动今日 Token 图表', custom: '自定义消息',
+      test: '测试通知', tokens: '当前会话 Token', balance: '官方额度',
+      usageSummary: '手动今日 Token', usageChart: '手动今日 Token',
+      usageSummaryAuto: '自动今日 Token', usageChartAuto: '自动今日 Token',
+      custom: '自定义消息',
     }
     const BALANCE_STATUS = {
-      idle: { label: '尚未查询', tone: 'muted' },
-      ok: { label: '余额可用', tone: 'ok' },
-      signedOut: { label: '未登录官方账户', tone: 'warn' },
-      unavailable: { label: '当前 DSH 不提供余额服务', tone: 'warn' },
+      idle: { label: '未查询', tone: 'muted' },
+      ok: { label: '可用', tone: 'ok' },
+      signedOut: { label: '未登录', tone: 'warn' },
+      unavailable: { label: '不可用', tone: 'warn' },
       failed: { label: '查询失败', tone: 'error' },
-      empty: { label: '未返回钱包', tone: 'warn' },
+      empty: { label: '无钱包', tone: 'warn' },
     }
+    const BREAKDOWN = [
+      ['uncachedInput', '未缓存输入'],
+      ['output', '输出'],
+      ['cacheRead', '缓存读'],
+      ['cacheWrite', '缓存写'],
+    ]
 
     function errorText(error) {
       if (error === null || error === undefined) return '未知错误'
@@ -280,18 +288,21 @@ window.__ModuleLoader__.load({
 
     function buildPatch(draft) {
       const data = {}
-      for (const [source, label, minInterval] of [['tokens', 'Token', 10], ['balance', '余额', 30]]) {
+      for (const [source, label, minInterval] of [['tokens', '当前会话 Token', 10], ['balance', '官方额度', 30]]) {
         const item = draft.data[source]
         data[source] = {
           enabled: Boolean(item.enabled),
           format: item.format,
-          intervalSec: readInteger(item.intervalSec, label + '数据间隔（秒）', minInterval, 3600),
-          points: readInteger(item.points, label + '数据趋势点数', 2, 60),
+          chartType: item.chartType,
+          intervalSec: readInteger(item.intervalSec, label + '间隔（秒）', minInterval, 3600),
+          points: readInteger(item.points, label + '趋势点数', 2, 60),
         }
       }
       data.summary = {
         enabled: Boolean(draft.data.summary.enabled),
-        intervalSec: readInteger(draft.data.summary.intervalSec, '自动检查间隔（秒）', 60, 86400),
+        format: draft.data.summary.format,
+        chartType: draft.data.summary.chartType,
+        intervalSec: readInteger(draft.data.summary.intervalSec, '今日 Token 检查间隔（秒）', 60, 86400),
       }
       const patch = {
         enabled: Boolean(draft.enabled),
@@ -307,24 +318,14 @@ window.__ModuleLoader__.load({
       return patch
     }
 
-    function Checkbox(props) {
-      const boxed = props.boxed !== false
-      return h('label', { style: boxed ? S.checkItem : { display: 'flex', alignItems: 'flex-start', gap: 9, cursor: props.disabled ? 'not-allowed' : 'pointer', minWidth: 0, opacity: props.disabled ? 0.6 : 1 } },
-        h('input', {
-          type: 'checkbox', checked: Boolean(props.checked), disabled: Boolean(props.disabled),
-          onChange: event => props.onChange(event.target.checked), style: S.checkbox,
-        }),
-        h('span', { style: S.checkText },
-          h('span', { style: S.checkLabel }, props.label),
-          props.description ? h('span', { style: S.checkDesc }, props.description) : null,
-        ),
+    function Notice(props) {
+      return h('div', { style: { ...S.notice, ...S['notice' + (props.kind || 'Info')] }, role: props.kind === 'Error' ? 'alert' : 'status', 'aria-live': 'polite' },
+        props.children,
       )
     }
 
-    function Notice(props) {
-      return h('div', { style: { ...S.notice, ...S['notice' + (props.kind || 'Info')] }, role: props.kind === 'Error' ? 'alert' : 'status', 'aria-live': 'polite' },
-        h('span', { style: S.noticeText }, props.children),
-      )
+    function Badge(props) {
+      return h('span', { style: { ...S.badge, ...toneStyle(props.tone) } }, props.children)
     }
 
     function toneStyle(tone) {
@@ -335,90 +336,107 @@ window.__ModuleLoader__.load({
       if (SEND_LABELS[kind]) return SEND_LABELS[kind]
       if (typeof kind === 'string' && kind.startsWith('notify:')) {
         const option = NOTIFY_OPTIONS.find(item => item.key === kind.slice(7))
-        return '通知 · ' + (option ? option.label : kind.slice(7))
+        return option ? option.label : kind.slice(7)
       }
       return kind || '发送'
     }
 
-    function TokenStatus(props) {
-      const status = props.status
-      const snap = status.snapshot
-      return h('div', { style: S.statusBox },
-        h('div', { style: S.statusHead },
-          h('span', { style: S.statusTitle }, 'Token 消耗'),
-          h('span', { style: { ...S.badge, ...(status.enabled ? S.toneOk : S.toneMuted) } }, status.enabled ? '数据推送已开启' : '数据推送已关闭'),
-          status.pending ? h('span', { style: { ...S.badge, ...S.toneWarn } }, '等待发送') : null,
-        ),
-        snap
-          ? h(React.Fragment, null,
-              h('div', { style: S.bigNumber }, formatTokens(snap.total), h('span', { style: S.numberUnit }, '当前会话累计')),
-              h('div', { style: S.miniGrid },
-                h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatTokens(snap.uncachedInput))),
-                h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatTokens(snap.output))),
-                h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatTokens(snap.cacheRead))),
-                h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatTokens(snap.cacheWrite))),
-              ),
-            )
-          : h('div', { style: S.helper }, '还没有收到 tokenUsage 更新。开始一个会话并产生用量后会显示在这里。'),
-        h('div', { style: S.helper }, '上次成功发送：' + timeText(status.lastSentAt)),
-        status.lastError ? h('div', { style: S.errorText }, '最近一次发送失败：' + status.lastError) : null,
-      )
+    function displayFormat(value) {
+      // ECharts stays supported for existing settings and the API, but the UI
+      // presents it as the same simple "图表" presentation choice.
+      return value === 'echarts' ? 'chart' : value
     }
 
-    function BalanceStatus(props) {
-      const status = props.status
-      const snap = status.snapshot
-      const meta = BALANCE_STATUS[status.status] || { label: status.status || '未知状态', tone: 'muted' }
-      return h('div', { style: S.statusBox },
-        h('div', { style: S.statusHead },
-          h('span', { style: S.statusTitle }, '官方账户余额'),
-          h('span', { style: { ...S.badge, ...toneStyle(meta.tone) } }, meta.label),
-          status.enabled ? null : h('span', { style: { ...S.badge, ...S.toneMuted } }, '数据推送已关闭'),
-          status.querying ? h('span', { style: { ...S.badge, ...S.toneMuted } }, '查询中…') : null,
-        ),
-        snap
-          ? h(React.Fragment, null,
-              h('div', { style: S.bigNumber }, formatMoney(snap.currency, snap.total), h('span', { style: S.numberUnit }, '可用余额')),
-              h('div', { style: S.miniGrid },
-                h('div', null, h('div', { style: S.miniLabel }, '充值余额'), h('div', { style: S.miniValue }, formatMoney(snap.currency, snap.toppedUp))),
-                h('div', null, h('div', { style: S.miniLabel }, '赠金余额'), h('div', { style: S.miniValue }, formatMoney(snap.currency, snap.bonus))),
-              ),
-            )
-          : h('div', { style: S.helper }, '尚未取得余额快照。可点击上方「立即刷新余额」，或等待定时查询。'),
-        h('div', { style: S.helper }, '上次查询：' + timeText(status.lastQueryAt) + ' · 上次成功发送：' + timeText(status.lastSentAt)),
-        status.lastQueryError ? h('div', { style: S.errorText }, '余额查询：' + status.lastQueryError) : null,
-        status.lastError ? h('div', { style: S.errorText }, '最近一次发送失败：' + status.lastError) : null,
-        status.usageUrl && /^https?:\/\//i.test(status.usageUrl)
-          ? h('a', { href: status.usageUrl, target: '_blank', rel: 'noopener noreferrer', style: { color: C.accent, fontSize: 11.5, alignSelf: 'flex-start' } }, '打开官方用量页面')
-          : null,
-      )
-    }
-
-    function UsageSummary(props) {
-      const summary = props.summary
-      if (!summary) {
-        return h('div', { style: S.helper }, '点击「读取今日用量」可立即查看；开启自动推送后也会按下方间隔在后台统计，并显示最近一次结果。读取只在本机进行。')
+    function formatName(value, chartType) {
+      const shown = displayFormat(value)
+      const format = DATA_FORMATS.find(item => item.value === shown)
+      const label = format ? format.label : value
+      if (shown === 'chart') {
+        const type = CHART_TYPES.find(item => item.value === chartType)
+        if (type) return label + '（' + type.label + '）'
       }
-      const coverage = summary.coverage || {}
-      return h(React.Fragment, null,
-        coverage.partial
-          ? h('div', { style: S.errorText }, '有 ' + formatInt(coverage.failed) + ' 个会话读取失败，以下数据不完整，请查看 DSH 日志后重试；不完整的结果不会推送。')
-          : null,
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 } },
-          (Array.isArray(summary.periods) ? summary.periods : []).map(period => h('div', { key: period.key, style: S.statusBox },
-            h('div', { style: { fontSize: 12.5, fontWeight: 650 } }, period.label),
-            h('div', { style: S.bigNumber }, formatTokens(period.tokens.total)),
-            h('div', { style: S.miniGrid },
-              h('div', null, h('div', { style: S.miniLabel }, '未缓存输入'), h('div', { style: S.miniValue }, formatTokens(period.tokens.uncachedInput))),
-              h('div', null, h('div', { style: S.miniLabel }, '输出'), h('div', { style: S.miniValue }, formatTokens(period.tokens.output))),
-              h('div', null, h('div', { style: S.miniLabel }, '缓存读取'), h('div', { style: S.miniValue }, formatTokens(period.tokens.cacheRead))),
-              h('div', null, h('div', { style: S.miniLabel }, '缓存写入'), h('div', { style: S.miniValue }, formatTokens(period.tokens.cacheWrite))),
-            ),
-          )),
+      return label
+    }
+
+    function BrandMark() {
+      return h('svg', { viewBox: '0 0 128 128', width: 29, height: 29, style: S.brand, 'aria-hidden': true },
+        h('rect', { width: 128, height: 128, rx: 16, fill: C.brand }),
+        h('g', { fill: '#fff' },
+          h('rect', { x: 34, y: 32, width: 27, height: 18 }),
+          h('rect', { x: 67, y: 32, width: 27, height: 18 }),
+          h('rect', { x: 34, y: 55, width: 27, height: 18 }),
+          h('rect', { x: 67, y: 55, width: 27, height: 18 }),
+          h('rect', { x: 34, y: 78, width: 27, height: 18 }),
         ),
-        h('div', { style: S.helper }, '统计时间：' + timeText(summary.computedAt) + (summary.timeZone ? ' · 时区 ' + summary.timeZone : '')
-          + ' · 已读取 ' + formatInt(coverage.scanned) + ' / ' + formatInt(coverage.total) + ' 个会话'),
-        h('div', { style: S.helper }, '口径：读取 DSH 全部逻辑会话的提供方上报用量，四项之和为总量。每个会话只计自己的事件，不重复计继承历史；重试与流式样本替换遵循 DSH token-meter 规则。这里只统计今天这一个本地自然日。'),
+      )
+    }
+
+    function Breakdown(props) {
+      return h('div', { style: S.breakdown },
+        BREAKDOWN.map(([key, label]) => h('div', { key },
+          h('div', { style: S.miniLabel }, label),
+          h('div', { style: S.miniValue }, formatTokens(props.tokens?.[key])),
+        )),
+      )
+    }
+
+    function DataControls(props) {
+      const { source, item, disabled, onToggle, onUpdate } = props
+      const spec = source === 'tokens'
+        ? { label: '当前会话 Token', intervalMin: 10, intervalMax: 3600, auto: '自动发送', tip: '作为 PushMe 数据消息发送；仅数值变化时推送。' }
+        : source === 'balance'
+          ? { label: '官方额度', intervalMin: 30, intervalMax: 3600, auto: '自动发送', tip: '作为 PushMe 数据消息发送；仅数值变化时推送。' }
+          : { label: '今日 Token', intervalMin: 60, intervalMax: 86400, auto: '自动检查', tip: '定时扫描全部会话；数据变化时按所选类型推送。' }
+      const { label, intervalMin, intervalMax, auto, tip } = spec
+      const chart = item.format === 'chart' || item.format === 'echarts'
+      const pointsUsed = item.format === 'svg' || (chart && item.chartType !== 'pie')
+      return h('div', { style: S.controls },
+        h('label', { style: { ...S.toggle, minHeight: 30 }, title: tip },
+          h('input', {
+            type: 'checkbox', checked: Boolean(item.enabled), disabled,
+            style: { ...S.checkbox, ...(disabled ? S.disabled : {}) },
+            onChange: event => onToggle(event.target.checked),
+          }),
+          auto,
+        ),
+        h('label', { style: { ...S.compactField, width: 106 } },
+          h('span', { style: S.fieldLabel }, '展示方式'),
+          h('select', {
+            value: displayFormat(item.format), disabled, 'aria-label': label + '展示方式',
+            style: { ...S.select, ...(disabled ? S.disabled : {}) },
+            onChange: event => onUpdate({ format: event.target.value }),
+          }, DATA_FORMATS.map(format => h('option', { key: format.value, value: format.value }, format.label))),
+        ),
+        chart
+          ? h('label', { style: { ...S.compactField, width: 92 } },
+              h('span', { style: S.fieldLabel }, '图表类型'),
+              h('select', {
+                value: item.chartType || 'line', disabled, 'aria-label': label + '图表类型',
+                style: { ...S.select, ...(disabled ? S.disabled : {}) },
+                onChange: event => onUpdate({ chartType: event.target.value }),
+              }, CHART_TYPES.map(type => h('option', { key: type.value, value: type.value }, type.label))),
+            )
+          : null,
+        h('label', { style: { ...S.compactField, width: 78 } },
+          h('span', { style: S.fieldLabel }, '间隔（秒）'),
+          h('input', {
+            type: 'number', min: intervalMin, max: intervalMax, step: 1, value: item.intervalSec, disabled,
+            'aria-label': label + '间隔（秒）',
+            style: { ...S.input, ...(disabled ? S.disabled : {}) },
+            onChange: event => onUpdate({ intervalSec: event.target.value }),
+          }),
+        ),
+        pointsUsed
+          ? h('label', { style: { ...S.compactField, width: 60 } },
+              h('span', { style: S.fieldLabel }, '点数'),
+              h('input', {
+                type: 'number', min: 2, max: 60, step: 1, value: item.points, disabled,
+                'aria-label': label + '趋势点数',
+                style: { ...S.input, ...(disabled ? S.disabled : {}) },
+                onChange: event => onUpdate({ points: event.target.value }),
+              }),
+            )
+          : null,
       )
     }
 
@@ -462,7 +480,7 @@ window.__ModuleLoader__.load({
               if (latest) setUsageSummary(previous => !previous || latest.computedAt >= previous.computedAt ? latest : previous)
             }
           } catch {
-            // A transient status refresh failure must not wipe an in-progress form.
+            // A transient refresh failure must not discard an in-progress form.
           }
         }, 8000)
         return () => {
@@ -479,6 +497,10 @@ window.__ModuleLoader__.load({
         setMessage(null)
       }
 
+      function editData(source, patch) {
+        edit(previous => ({ ...previous, data: { ...previous.data, [source]: { ...previous.data[source], ...patch } } }))
+      }
+
       async function saveDraft(successText) {
         const data = await api('/save', { config: buildPatch(draft) })
         setSnapshot(data)
@@ -488,12 +510,24 @@ window.__ModuleLoader__.load({
         return data
       }
 
+      function manualSendBlocked() {
+        if ((!draft.keySet && !draft.pushKey.trim()) || draft.clearKey) {
+          setMessage({ kind: 'Error', text: '请先填写 Push Key 并保存。' })
+          return true
+        }
+        if (!draft.enabled) {
+          setMessage({ kind: 'Error', text: '请先启用自动推送并保存。' })
+          return true
+        }
+        return false
+      }
+
       async function onSave() {
         if (locked || !draft) return
         setBusy('save')
         setMessage(null)
         try {
-          await saveDraft('设置已保存，新的推送配置已生效。')
+          await saveDraft('设置已保存并生效。')
         } catch (error) {
           setMessage({ kind: 'Error', text: '保存失败：' + errorText(error) })
         } finally {
@@ -503,14 +537,7 @@ window.__ModuleLoader__.load({
 
       async function onTest() {
         if (locked || !draft) return
-        if ((!draft.keySet && !draft.pushKey.trim()) || draft.clearKey) {
-          setMessage({ kind: 'Error', text: '请先填写 Push Key 并保存，再发送测试通知。未配置 Push Key 时不会发送任何消息。' })
-          return
-        }
-        if (!draft.enabled) {
-          setMessage({ kind: 'Error', text: '请先勾选「启用自动推送」并保存，再发送测试通知。' })
-          return
-        }
+        if (manualSendBlocked()) return
         setBusy('test')
         setMessage(null)
         try {
@@ -518,12 +545,52 @@ window.__ModuleLoader__.load({
           const data = await api('/test', {})
           setSnapshot(data)
           if (data.result && data.result.ok) {
-            setMessage({ kind: 'Success', text: '测试通知已发送，请检查 PushMe 设备是否收到。' })
+            setMessage({ kind: 'Success', text: '测试通知已发送，请在 PushMe 查看。' })
           } else {
             setMessage({ kind: 'Error', text: '测试通知发送失败：' + errorText(data.result && data.result.error) })
           }
         } catch (error) {
           setMessage({ kind: 'Error', text: '测试通知发送失败：' + errorText(error) })
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      async function onRefreshTokens() {
+        if (locked) return
+        setBusy('tokenRefresh')
+        setMessage(null)
+        try {
+          const data = await api('/status')
+          setSnapshot(data)
+          if (data.status.tokens.snapshot) {
+            setMessage({ kind: 'Success', text: '当前会话 Token 已刷新。' })
+          } else {
+            setMessage({ kind: 'Warn', text: '尚未收到当前会话 Token 用量。' })
+          }
+        } catch (error) {
+          setMessage({ kind: 'Error', text: '刷新当前会话 Token 失败：' + errorText(error) })
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      async function onSendTokens() {
+        if (locked || !draft) return
+        if (manualSendBlocked()) return
+        setBusy('tokenPush')
+        setMessage(null)
+        try {
+          const saved = await saveDraft(null)
+          const data = await api('/send-token', {})
+          setSnapshot(data)
+          if (data.result && data.result.ok) {
+            setMessage({ kind: 'Success', text: '当前会话 Token 已发送（' + formatName(saved.config.data.tokens.format, saved.config.data.tokens.chartType) + '），请在 PushMe 查看。' })
+          } else {
+            setMessage({ kind: 'Error', text: '当前会话 Token 发送失败：' + errorText(data.result && data.result.error) })
+          }
+        } catch (error) {
+          setMessage({ kind: 'Error', text: '当前会话 Token 发送失败：' + errorText(error) })
         } finally {
           setBusy(null)
         }
@@ -538,49 +605,76 @@ window.__ModuleLoader__.load({
           setSnapshot(data)
           const balance = data.status.balance
           if (balance.status === 'ok') {
-            setMessage({ kind: 'Success', text: '已刷新官方账户余额。余额数据消息仍会遵守你设置的发送间隔。' })
+            setMessage({ kind: 'Success', text: '官方额度已刷新。' })
           } else if (balance.status === 'signedOut') {
-            setMessage({ kind: 'Warn', text: '尚未登录 DeepSeek 官方账户，无法获取余额。本插件不会把未登录当作 0 余额推送。' })
+            setMessage({ kind: 'Warn', text: '尚未登录 DeepSeek 官方账户。' })
           } else {
-            setMessage({ kind: 'Warn', text: '余额暂时不可用：' + errorText(balance.lastQueryError || '官方账户服务未返回可用余额。') })
+            setMessage({ kind: 'Warn', text: '官方额度暂不可用：' + errorText(balance.lastQueryError || '服务未返回余额。') })
           }
         } catch (error) {
-          setMessage({ kind: 'Error', text: '刷新余额失败：' + errorText(error) })
+          setMessage({ kind: 'Error', text: '刷新官方额度失败：' + errorText(error) })
+        } finally {
+          setBusy(null)
+        }
+      }
+
+      async function onSendBalance() {
+        if (locked || !draft) return
+        if (manualSendBlocked()) return
+        setBusy('balancePush')
+        setMessage(null)
+        try {
+          const saved = await saveDraft(null)
+          const data = await api('/send-balance', {})
+          setSnapshot(data)
+          if (data.result && data.result.ok) {
+            setMessage({ kind: 'Success', text: '官方额度已发送（' + formatName(saved.config.data.balance.format, saved.config.data.balance.chartType) + '），请在 PushMe 查看。' })
+          } else {
+            setMessage({ kind: 'Error', text: '官方额度发送失败：' + errorText(data.result && data.result.error) })
+          }
+        } catch (error) {
+          setMessage({ kind: 'Error', text: '官方额度发送失败：' + errorText(error) })
         } finally {
           setBusy(null)
         }
       }
 
       async function onUsageSummary(send) {
-        if (locked) return
+        if (locked || (send && !draft)) return
+        if (send && manualSendBlocked()) return
         setBusy(send ? 'usagePush' : 'usage')
         setMessage(null)
         try {
+          let sentFormat = ''
+          if (send) {
+            const saved = await saveDraft(null)
+            sentFormat = formatName(saved.config.data.summary.format, saved.config.data.summary.chartType)
+          }
           const data = await api('/usage-summary', { send })
           setUsageSummary(data.summary)
           if (send) {
             setSnapshot(data)
             if (data.result && data.result.ok) {
-              setMessage({ kind: 'Success', text: '今日 Token 柱状图数据消息已推送到 PushMe。' })
+              setMessage({ kind: 'Success', text: '今日 Token 已发送（' + sentFormat + '），请在 PushMe 查看。' })
             } else {
-              setMessage({ kind: 'Error', text: '今日 Token 柱状图推送失败：' + errorText(data.result && data.result.error) })
+              setMessage({ kind: 'Error', text: '今日 Token 发送失败：' + errorText(data.result && data.result.error) })
             }
           } else if (data.summary.coverage && data.summary.coverage.partial) {
-            setMessage({ kind: 'Warn', text: '今日用量已读取，但有 ' + formatInt(data.summary.coverage.failed) + ' 个会话读取失败，结果不完整。' })
+            setMessage({ kind: 'Warn', text: '今日用量已读取；' + formatInt(data.summary.coverage.failed) + ' 个会话读取失败，结果不完整。' })
           } else {
-            setMessage({ kind: 'Success', text: '已读取今日全部会话的 Token 消耗。' })
+            setMessage({ kind: 'Success', text: '已读取今日全部会话的 Token 用量。' })
           }
         } catch (error) {
-          setMessage({ kind: 'Error', text: (send ? '推送今日 Token 柱状图失败：' : '读取今日 Token 用量失败：') + errorText(error) })
+          setMessage({ kind: 'Error', text: (send ? '今日 Token 发送失败：' : '读取今日 Token 用量失败：') + errorText(error) })
         } finally {
           setBusy(null)
         }
       }
 
-      if (loading) return h('div', { style: S.root }, h('div', { style: S.helper }, '正在加载 PushMe 推送设置…'))
+      if (loading) return h('div', { style: S.root }, h('div', { style: S.meta }, '正在加载 PushMe 设置…'))
       if (!draft || !snapshot) {
         return h('div', { style: S.root },
-          h('div', { style: S.title }, 'PushMe 推送'),
+          h('div', { style: S.header }, h(BrandMark), h('h2', { style: S.title }, 'PushMe 推送')),
           message ? h(Notice, { kind: message.kind }, message.text) : null,
           h('div', null, h('button', { type: 'button', style: S.btn, onClick: () => load(true) }, '重试')),
         )
@@ -588,247 +682,263 @@ window.__ModuleLoader__.load({
 
       const savedConfig = snapshot.config
       const status = snapshot.status
+      const recent = Array.isArray(status.recentSends) ? status.recentSends : []
+      const summaryStatus = status.usageSummary || {}
+      const recentNotify = recent.find(entry => typeof entry.kind === 'string' && entry.kind.startsWith('notify:'))
+      const today = Array.isArray(usageSummary?.periods)
+        ? usageSummary.periods.find(period => period.key === 'today') || usageSummary.periods[0]
+        : null
+      const coverage = usageSummary?.coverage || {}
+      const enabledEvents = NOTIFY_OPTIONS.filter(option => draft.notifications[option.key]).length
       const gate = !savedConfig.pushKeySet
-        ? { label: '未配置 Key · 不会发送', tone: 'warn' }
+        ? { label: '未配置 Key', tone: 'warn' }
         : !savedConfig.enabled
-          ? { label: '自动推送已暂停', tone: 'warn' }
-          : { label: '自动推送已启用', tone: 'ok' }
+          ? { label: '已暂停', tone: 'warn' }
+          : { label: '自动推送中', tone: 'ok' }
 
-      function renderDataEditor(source) {
-        const isTokens = source === 'tokens'
-        const item = draft.data[source]
-        const title = isTokens ? 'Token 消耗' : '官方余额'
-        const minInterval = isTokens ? 10 : 30
-        const usesPoints = POINT_FORMATS.has(item.format)
-        return h('div', { style: S.dataBox },
-          h('div', { style: S.dataHead },
-            h('span', { style: S.dataTitle }, title),
-            isTokens ? null : h('button', { type: 'button', style: { ...S.btnSmall, ...(locked ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onRefreshBalance }, busy === 'balance' ? '查询中…' : '立即刷新余额'),
-          ),
-          h(Checkbox, {
-            boxed: false, checked: item.enabled, disabled: locked, label: '启用' + title + '数据消息',
-            description: '作为 PushMe 数据消息发送，不是普通文本通知。',
-            onChange: checked => edit(previous => ({ ...previous, data: { ...previous.data, [source]: { ...previous.data[source], enabled: checked } } })),
-          }),
-          h('label', { style: S.field },
-            h('span', { style: S.fieldLabel }, '消息类型'),
-            h('select', {
-              style: { ...S.select, ...(locked ? S.dim : {}) }, value: item.format, disabled: locked, 'aria-label': title + '数据消息类型',
-              onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, [source]: { ...previous.data[source], format: event.target.value } } })),
-            }, DATA_FORMATS.map(format => h('option', { key: format.value, value: format.value }, format.label))),
-          ),
-          h('div', { style: S.twoCols },
-            h('label', { style: S.field },
-              h('span', { style: S.fieldLabel }, isTokens ? '更新间隔（秒）' : '查询 / 最小发送间隔（秒）'),
-              h('input', {
-                type: 'number', min: minInterval, max: 3600, step: 1, value: item.intervalSec, disabled: locked,
-                style: { ...S.input, ...(locked ? S.dim : {}) },
-                onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, [source]: { ...previous.data[source], intervalSec: event.target.value } } })),
-              }),
-            ),
-            h('label', { style: S.field },
-              h('span', { style: S.fieldLabel }, '趋势点数（2–60）'),
-              h('input', {
-                type: 'number', min: 2, max: 60, step: 1, value: item.points, disabled: locked || !usesPoints,
-                title: usesPoints ? '取最近 N 次成功发送的快照' : '仅 chart、echarts、svg 使用趋势点数',
-                style: { ...S.input, ...(locked || !usesPoints ? S.dim : {}) },
-                onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, [source]: { ...previous.data[source], points: event.target.value } } })),
-              }),
-            ),
-          ),
-          h('p', { style: S.helper },
-            isTokens
-              ? '间隔范围 ' + minInterval + '–3600 秒。短时间内的多次用量变化会合并为最新值；累计用量变化才发送，失败后至少等待一个间隔再重试。统计来自当前会话的 tokenUsage 投影。'
-              : '间隔范围 ' + minInterval + '–3600 秒，同时约束余额查询与两次数据消息之间的最小间隔。余额变化才发送；未登录或查询失败时保留上次有效快照，不会推送伪造的 0 余额。',
-          ),
-          h('p', { style: S.helper }, usesPoints ? '趋势点数取最近 N 次成功发送的快照，包含当前值。' : '当前类型不使用趋势点数；切换到 chart、echarts 或 svg 后生效。'),
-        )
+      function handleToggle(source, checked) {
+        editData(source, { enabled: checked })
       }
 
-      const recent = Array.isArray(status.recentSends) ? status.recentSends.slice(0, 6) : []
-      const summaryStatus = status.usageSummary || {}
+      function handleUpdate(source, patch) {
+        editData(source, patch)
+      }
+
+      const tokensStatus = status.tokens || {}
+      const balanceStatus = status.balance || {}
+      const balanceMeta = BALANCE_STATUS[balanceStatus.status] || { label: balanceStatus.status || '未知', tone: 'muted' }
+      const recentNotification = recentNotify
+        ? sendKindLabel(recentNotify.kind) + ' · ' + timeText(recentNotify.at) + (recentNotify.ok ? '' : ' · 失败')
+        : '暂无会话事件'
 
       return h('div', { style: S.root },
         h('div', { style: S.header },
-          h('div', { style: S.headerText },
-            h('h2', { style: S.title }, 'PushMe 推送'),
-            h('p', { style: S.subtitle }, '把 DeepSeek Harness 的确认请求、任务状态、Token 消耗和官方账户余额推送到 PushMe。'),
-          ),
-          h('span', { style: { ...S.badge, ...toneStyle(gate.tone) } }, gate.label),
+          h(BrandMark),
+          h('h2', { style: S.title }, 'PushMe 推送'),
+          h('span', { style: S.headerGap }),
+          h(Badge, { tone: gate.tone }, gate.label),
         ),
 
         message ? h(Notice, { kind: message.kind }, message.text) : null,
         snapshot.loadWarning ? h(Notice, { kind: 'Warn' }, snapshot.loadWarning + ' 保存一次设置即可修复。') : null,
-
-        h('section', { style: S.card },
-          h('div', { style: S.cardHead },
-            h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '连接与发送'),
-              h('div', { style: S.cardDesc }, '配置 PushMe 的 Push Key 与服务地址，并选择普通通知的文本格式。'),
-            ),
-          ),
-          (!draft.keySet && !draft.pushKey.trim()) || draft.clearKey
-            ? h(Notice, { kind: 'Warn' }, draft.clearKey ? '已标记清除 Push Key。保存后将停止所有推送；如不想清除请点击「撤销」。' : '尚未配置 Push Key。填写并保存前不会发送任何消息，包括任务通知和数据消息。')
+        draft.clearKey
+          ? h(Notice, { kind: 'Warn' }, '保存后将清除 Push Key，并停止全部推送。')
+          : (!draft.keySet && !draft.pushKey.trim())
+            ? h(Notice, { kind: 'Warn' }, '填写 Push Key 后才能推送。')
             : null,
-          h(Checkbox, {
-            boxed: false, checked: draft.enabled, disabled: locked, label: '启用自动推送',
-            description: '关闭后暂停全部自动通知、数据消息和测试发送；已保存的配置仍会保留。',
-            onChange: checked => edit(previous => ({ ...previous, enabled: checked })),
-          }),
-          h('label', { style: S.field },
-            h('span', { style: S.fieldLabel }, 'Push Key'),
-            h('input', {
-              type: 'password', name: 'pushme-push-key', autoComplete: 'off', spellCheck: false,
-              value: draft.pushKey, disabled: locked,
-              placeholder: draft.keySet ? '已保存 Push Key；留空保持不变' : '输入 PushMe 提供的 Push Key',
-              style: { ...S.input, ...(locked ? S.dim : {}) },
-              onChange: event => edit(previous => ({ ...previous, pushKey: event.target.value, clearKey: false })),
-            }),
-            h('div', { style: S.fieldRow },
-              h('span', { style: S.helper }, draft.keySet ? '已保存 Push Key（不会回显任何字符）。' : '尚未保存 Push Key。'),
-              draft.keySet && !draft.clearKey
-                ? h('button', { type: 'button', style: { ...S.btnDanger, ...(locked ? { opacity: 0.5, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: () => edit(previous => ({ ...previous, pushKey: '', clearKey: true })) }, '清除已保存的 Key')
-                : null,
-              draft.clearKey
-                ? h('button', { type: 'button', style: S.btnSmall, disabled: locked, onClick: () => edit(previous => ({ ...previous, clearKey: false })) }, '撤销')
-                : null,
-            ),
-            h('p', { style: S.helper }, '输入新的 Key 会替换已保存的值；留空保存则保持原值。Push Key 仅保存在本机 DSH 配置目录，不会在界面回显完整值。'),
-          ),
-          h('label', { style: S.field },
-            h('span', { style: S.fieldLabel }, '服务地址'),
-            h('input', {
-              type: 'text', name: 'pushme-endpoint', inputMode: 'url', autoComplete: 'off', spellCheck: false,
-              value: draft.endpoint, disabled: locked, placeholder: 'https://push.i-i.me（官方服务）',
-              style: { ...S.input, ...(locked ? S.dim : {}) },
-              onChange: event => edit(previous => ({ ...previous, endpoint: event.target.value })),
-            }),
-            h('p', { style: S.helper }, '留空代表使用 PushMe 官方地址 https://push.i-i.me。使用自建服务时填写 HTTP(S) 根地址，不要包含用户名、查询参数或 #片段。'),
-            h('p', { style: S.helper }, '当前生效地址：' + savedConfig.effectiveEndpoint),
-          ),
-          h('label', { style: S.field },
-            h('span', { style: S.fieldLabel }, 'PushMe 分组'),
-            h('input', {
-              type: 'text', name: 'pushme-group', maxLength: 64, autoComplete: 'off', spellCheck: false,
-              value: draft.group, disabled: locked, placeholder: 'DSH',
-              style: { ...S.input, ...(locked ? S.dim : {}) },
-              onChange: event => edit(previous => ({ ...previous, group: event.target.value })),
-            }),
-            h('p', { style: S.helper }, '本插件发出的所有消息默认归入此分组；留空则不分组。PushMe 客户端会按分组归类消息，消息类型和内容不变。'),
-            h('p', { style: S.helper }, '分组名最多 64 个字符，不能包含 [、]、! 或控制字符。调用方在标题中写明了 PushMe 分组标记时，会保留该标记，不再追加这里的默认分组。'),
-          ),
-          h('label', { style: S.field },
-            h('span', { style: S.fieldLabel }, '通知消息格式'),
-            h('select', {
-              value: draft.notificationType, disabled: locked, style: { ...S.select, ...(locked ? S.dim : {}) },
-              onChange: event => edit(previous => ({ ...previous, notificationType: event.target.value })),
-            },
-              h('option', { value: 'text' }, '纯文本（text）'),
-              h('option', { value: 'markdown' }, 'Markdown（markdown）'),
-            ),
-            h('p', { style: S.helper }, '用于任务状态通知和测试通知（均为会弹出手机通知的普通消息）。Token 与余额数据消息在下方各自选择类型。'),
-          ),
-        ),
 
-        h('section', { style: S.card },
+        h('section', { style: S.card, 'aria-label': '连接设置' },
           h('div', { style: S.cardHead },
-            h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '通知消息节点'),
-              h('div', { style: S.cardDesc }, '勾选需要实时通知的 DSH 状态；每个事件单独控制，可随时回来修改。'),
-            ),
-          ),
-          h('div', { style: S.checkGrid },
-            NOTIFY_OPTIONS.map(option => h(Checkbox, {
-              key: option.key, checked: draft.notifications[option.key], disabled: locked,
-              label: option.label, description: option.desc,
-              onChange: checked => edit(previous => ({ ...previous, notifications: { ...previous.notifications, [option.key]: checked } })),
-            })),
-          ),
-          h('p', { style: S.helper }, '通知发送不排队、不做频率合并；一次状态变化对应一条普通通知消息。自动推送还要求已启用、已保存 Push Key，并且服务地址有效。'),
-        ),
-
-        h('section', { style: S.card },
-          h('div', { style: S.cardHead },
-            h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '数据消息'),
-              h('div', { style: S.cardDesc }, '用 PushMe 数据消息展示 Token 消耗和官方账户余额；每个来源独立控制开关、类型、频率与趋势点数。'),
-            ),
-          ),
-          h('div', { style: S.dataGrid },
-            renderDataEditor('tokens'),
-            renderDataEditor('balance'),
-          ),
-          h('p', { style: S.helper }, '数据消息只在数值变化时发送，同一来源遵循最小间隔；间隔期间的新变化会合并为最新值，不会补发或堆积多条。余额来自 DSH 官方账户服务，本插件不读取你的模型 API Key。'),
-        ),
-
-        h('section', { style: S.card },
-          h('div', { style: S.cardHead },
-            h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '今日 Token 消耗'),
-              h('div', { style: S.cardDesc }, '自动或按需读取 DSH 会话日志，汇总今天全部会话的 Token 消耗；不是仅当前会话，也不是官方账户账单。'),
-            ),
-            h('div', { style: S.actions },
-              h('button', { type: 'button', style: { ...S.btn, ...(locked ? S.dim : {}) }, disabled: locked, onClick: () => onUsageSummary(false) }, busy === 'usage' ? '读取中…' : usageSummary ? '重新读取' : '读取今日用量'),
-              h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked || !usageSummary ? S.dim : {}) }, disabled: locked || !usageSummary, onClick: () => onUsageSummary(true) }, busy === 'usagePush' ? '推送中…' : '立即推送'),
-            ),
-          ),
-          h('div', { style: S.dataBox },
-            h(Checkbox, {
-              boxed: false, checked: draft.data.summary.enabled, disabled: locked,
-              label: '自动推送今日 Token 消耗',
-              description: '只发送一条 PushMe 柱状图数据消息（chart），不发送普通文本汇总；数值没有变化时不发送。',
-              onChange: checked => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, enabled: checked } } })),
-            }),
-            h('label', { style: S.field },
-              h('span', { style: S.fieldLabel }, '自动检查间隔（秒，60–86400）'),
+            h('span', { style: S.cardTitle }, '连接'),
+            h('span', { style: S.spacer }),
+            h('label', { style: S.toggle },
               h('input', {
-                type: 'number', min: 60, max: 86400, step: 1, value: draft.data.summary.intervalSec, disabled: locked,
-                style: { ...S.input, ...(locked ? S.dim : {}) },
-                onChange: event => edit(previous => ({ ...previous, data: { ...previous.data, summary: { ...previous.data.summary, intervalSec: event.target.value } } })),
+                type: 'checkbox', checked: Boolean(draft.enabled), disabled: locked,
+                style: { ...S.checkbox, ...(locked ? S.disabled : {}) },
+                onChange: event => edit(previous => ({ ...previous, enabled: event.target.checked })),
+              }),
+              '启用自动推送',
+            ),
+          ),
+          h('div', { style: S.formGrid },
+            h('div', { style: S.field },
+              h('div', { style: S.labelRow },
+                h('label', { htmlFor: 'pushme-key', style: S.fieldLabel }, 'Push Key'),
+                h('span', { style: S.fieldHint }, draft.keySet ? '已保存' : '未保存'),
+                draft.keySet && !draft.clearKey
+                  ? h('button', { type: 'button', style: { ...S.btnText, ...S.btnDangerText, ...(locked ? S.disabled : {}) }, disabled: locked, onClick: () => edit(previous => ({ ...previous, pushKey: '', clearKey: true })) }, '清除')
+                  : null,
+                draft.clearKey
+                  ? h('button', { type: 'button', style: { ...S.btnText, ...(locked ? S.disabled : {}) }, disabled: locked, onClick: () => edit(previous => ({ ...previous, clearKey: false })) }, '撤销')
+                  : null,
+              ),
+              h('input', {
+                id: 'pushme-key', type: 'password', name: 'pushme-push-key', autoComplete: 'off', spellCheck: false,
+                value: draft.pushKey, disabled: locked,
+                placeholder: draft.keySet ? '留空保持不变' : '输入 Push Key',
+                style: { ...S.input, ...(locked ? S.disabled : {}) },
+                onChange: event => edit(previous => ({ ...previous, pushKey: event.target.value, clearKey: false })),
               }),
             ),
-            h('p', { style: S.helper }, '每次检查都重新统计今日全部会话的 Token 消耗。统计值变化且与上次成功送达的内容不同时，才发送一条 PushMe 柱状图数据消息；数值以百万 Token 为单位四舍五入为整数，不带小数或单位，柱标签是两位本地日期 DD，同一天更新当日数值、跨日自动追加。读取或发送失败时在下一个间隔重试；读取不完整时不推送。'),
-          ),
-          h(UsageSummary, { summary: usageSummary }),
-            h('div', { style: S.helper }, '自动检查：' + (summaryStatus.active ? '运行中' : '未运行（需启用插件、保存 Push Key 并勾选自动推送）')
-            + ' · 上次检查：' + timeText(summaryStatus.lastCheckedAt) + ' · 上次自动发送：' + timeText(summaryStatus.lastSentAt)),
-          summaryStatus.lastError ? h('div', { style: S.errorText }, '自动检查最近异常：' + summaryStatus.lastError) : null,
-          h('p', { style: S.helper }, '「立即推送」会重新读取最新数据并立即发送一条今日柱状图数据消息，不受自动检查间隔或通知节点勾选限制；仍需已启用、已保存 Push Key。手动发送成功也会更新自动去重基准。'),
-        ),
-
-        h('section', { style: S.card },
-          h('div', { style: S.cardHead },
-            h('div', { style: S.cardHeadText },
-              h('div', { style: S.cardTitle }, '运行状态'),
-              h('div', { style: S.cardDesc }, '状态每 8 秒自动刷新；这里只显示计数、余额摘要和最近发送结果，不显示 Push Key。'),
+            h('label', { style: S.field },
+              h('span', { style: S.fieldLabel }, '服务地址'),
+              h('input', {
+                type: 'text', name: 'pushme-endpoint', inputMode: 'url', autoComplete: 'off', spellCheck: false,
+                value: draft.endpoint, disabled: locked, placeholder: '留空使用官方地址',
+                title: '官方地址：https://push.i-i.me。自建服务填写 HTTP(S) 根地址。',
+                style: { ...S.input, ...(locked ? S.disabled : {}) },
+                onChange: event => edit(previous => ({ ...previous, endpoint: event.target.value })),
+              }),
+            ),
+            h('label', { style: S.field },
+              h('span', { style: S.fieldLabel }, '分组'),
+              h('input', {
+                type: 'text', name: 'pushme-group', maxLength: 64, autoComplete: 'off', spellCheck: false,
+                value: draft.group, disabled: locked, placeholder: '留空不分组',
+                title: 'PushMe 客户端按分组归类消息；最多 64 个字符，不能包含 [、]、! 或控制字符。',
+                style: { ...S.input, ...(locked ? S.disabled : {}) },
+                onChange: event => edit(previous => ({ ...previous, group: event.target.value })),
+              }),
+            ),
+            h('label', { style: S.field },
+              h('span', { style: S.fieldLabel }, '通知格式'),
+              h('select', {
+                value: draft.notificationType, disabled: locked, 'aria-label': '会话事件通知格式',
+                style: { ...S.select, ...(locked ? S.disabled : {}) },
+                onChange: event => edit(previous => ({ ...previous, notificationType: event.target.value })),
+              },
+                h('option', { value: 'text' }, '纯文本（text）'),
+                h('option', { value: 'markdown' }, 'Markdown'),
+              ),
             ),
           ),
-          h('div', { style: S.statusGrid },
-            h(TokenStatus, { status: status.tokens }),
-            h(BalanceStatus, { status: status.balance }),
-          ),
-          h('div', null,
-            h('div', { style: { ...S.fieldLabel, marginBottom: 6 } }, '最近发送记录'),
-            recent.length
-              ? h('div', { style: S.sendList },
-                  recent.map((entry, index) => h('div', { key: String(entry.at) + ':' + String(entry.kind) + ':' + index, style: { ...S.sendRow, borderTop: index ? `1px solid ${C.border}` : 'none' } },
-                    h('span', { style: { ...S.dot, background: entry.ok ? C.ok : C.error }, 'aria-label': entry.ok ? '成功' : '失败' }),
-                    h('div', { style: S.sendBody },
-                      h('div', { style: S.sendTitle }, sendKindLabel(entry.kind) + (entry.title ? ' · ' + entry.title : '')),
-                      h('div', { style: S.sendMeta }, timeText(entry.at) + ' · ' + (entry.ok ? '成功' : '失败')),
-                      entry.error ? h('div', { style: S.errorText }, entry.error) : null,
-                    ),
-                  )),
+          h('div', { style: S.meta }, '生效地址：' + savedConfig.effectiveEndpoint),
+        ),
+
+        h('div', { style: S.dashboard },
+          h('section', { style: S.card, 'aria-label': '会话事件' },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '会话事件'),
+              enabledEvents ? null : h(Badge, { tone: 'muted' }, '全部关闭'),
+              h('span', { style: S.spacer }),
+              h('span', { style: S.count }, enabledEvents + ' / ' + NOTIFY_OPTIONS.length + ' 已开启'),
+            ),
+            h('div', { style: S.chipGrid },
+              NOTIFY_OPTIONS.map(option => {
+                const checked = Boolean(draft.notifications[option.key])
+                return h('label', {
+                  key: option.key, title: option.desc,
+                  style: {
+                    ...S.chip, ...(checked ? { borderColor: C.accent, background: C.accentSoft, color: C.accent } : {}),
+                    ...(locked ? S.disabled : {}),
+                  },
+                },
+                  h('input', {
+                    type: 'checkbox', checked, disabled: locked, style: S.checkbox,
+                    onChange: event => edit(previous => ({ ...previous, notifications: { ...previous.notifications, [option.key]: event.target.checked } })),
+                  }),
+                  option.label,
                 )
-              : h('div', { style: S.helper }, '尚无发送记录。保存配置后发送一条测试通知，或在会话中触发已开启的通知节点。'),
+              }),
+            ),
+            h('div', { style: S.meta }, '最近：' + recentNotification),
+          ),
+
+          h('section', { style: S.card, 'aria-label': '当前会话 Token' },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '当前会话 Token'),
+              h(Badge, { tone: tokensStatus.enabled ? 'ok' : 'muted' }, tokensStatus.enabled ? '已开启' : '未开启'),
+              tokensStatus.pending ? h(Badge, { tone: 'warn' }, '待发送') : null,
+            ),
+            h('div', { style: S.metricRow },
+              h('span', { style: S.metric }, tokensStatus.snapshot ? formatTokens(tokensStatus.snapshot.total) : '—'),
+              h('span', { style: S.metricUnit }, '累计'),
+              h('span', { style: S.actions },
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btn, ...(locked ? S.disabled : {}) }, onClick: onRefreshTokens,
+                }, busy === 'tokenRefresh' ? '刷新中…' : '刷新'),
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btnAccent, ...(locked ? S.disabled : {}) }, onClick: onSendTokens,
+                }, busy === 'tokenPush' ? '发送中…' : '立即发送'),
+              ),
+            ),
+            tokensStatus.snapshot
+              ? h(Breakdown, { tokens: tokensStatus.snapshot })
+              : h('div', { style: S.empty }, '等待会话用量'),
+            h(DataControls, {
+              source: 'tokens', item: draft.data.tokens, disabled: locked,
+              onToggle: checked => handleToggle('tokens', checked),
+              onUpdate: patch => handleUpdate('tokens', patch),
+            }),
+            h('div', { style: S.meta }, '上次发送：' + timeText(tokensStatus.lastSentAt)),
+            tokensStatus.lastError ? h('div', { style: S.errorText }, tokensStatus.lastError) : null,
+          ),
+
+          h('section', { style: S.card, 'aria-label': '今日 Token 数据' },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '今日 Token 数据'),
+              h(Badge, { tone: summaryStatus.active ? 'ok' : 'muted' }, summaryStatus.active ? '自动运行' : '未运行'),
+              h('span', { style: S.spacer }),
+              h('span', { style: S.count }, '全部会话 · 本地自然日'),
+            ),
+            h('div', { style: S.metricRow },
+              h('span', { style: S.metric }, today ? formatTokens(today.tokens?.total) : '—'),
+              h('span', { style: S.actions },
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btn, ...(locked ? S.disabled : {}) },
+                  onClick: () => onUsageSummary(false),
+                }, busy === 'usage' ? '读取中…' : '读取'),
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btnAccent, ...(locked ? S.disabled : {}) },
+                  onClick: () => onUsageSummary(true),
+                }, busy === 'usagePush' ? '发送中…' : '立即发送'),
+              ),
+            ),
+            today ? h(Breakdown, { tokens: today.tokens }) : h('div', { style: S.empty }, '尚无今日数据'),
+            h(DataControls, {
+              source: 'summary', item: draft.data.summary, disabled: locked,
+              onToggle: checked => handleToggle('summary', checked),
+              onUpdate: patch => handleUpdate('summary', patch),
+            }),
+            h('div', { style: S.meta },
+              (usageSummary ? '更新 ' + timeText(usageSummary.computedAt) : '尚未读取')
+              + (usageSummary ? ' · 扫描 ' + formatInt(coverage.scanned) + ' / ' + formatInt(coverage.total) + ' 个会话' : ''),
+            ),
+            coverage.partial
+              ? h('div', { style: S.errorText }, formatInt(coverage.failed) + ' 个会话读取失败，结果不完整；不会自动推送。')
+              : null,
+            summaryStatus.lastError ? h('div', { style: S.errorText }, '自动检查：' + summaryStatus.lastError) : null,
+          ),
+
+          h('section', { style: S.card, 'aria-label': '官方额度' },
+            h('div', { style: S.cardHead },
+              h('span', { style: S.cardTitle }, '官方额度'),
+              h(Badge, { tone: balanceMeta.tone }, balanceMeta.label),
+              balanceStatus.querying ? h(Badge, { tone: 'muted' }, '查询中') : null,
+            ),
+            h('div', { style: S.metricRow },
+              h('span', { style: S.metric }, balanceStatus.snapshot ? formatMoney(balanceStatus.snapshot.currency, balanceStatus.snapshot.total) : '—'),
+              h('span', { style: S.metricUnit }, balanceStatus.snapshot ? '可用余额' : ''),
+              h('span', { style: S.actions },
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btn, ...(locked ? S.disabled : {}) }, onClick: onRefreshBalance,
+                }, busy === 'balance' ? '刷新中…' : '刷新'),
+                h('button', {
+                  type: 'button', disabled: locked, style: { ...S.btnAccent, ...(locked ? S.disabled : {}) }, onClick: onSendBalance,
+                }, busy === 'balancePush' ? '发送中…' : '立即发送'),
+              ),
+            ),
+            balanceStatus.snapshot
+              ? h('div', { style: S.breakdown },
+                  h('div', null, h('div', { style: S.miniLabel }, '充值余额'), h('div', { style: S.miniValue }, formatMoney(balanceStatus.snapshot.currency, balanceStatus.snapshot.toppedUp))),
+                  h('div', null, h('div', { style: S.miniLabel }, '赠金余额'), h('div', { style: S.miniValue }, formatMoney(balanceStatus.snapshot.currency, balanceStatus.snapshot.bonus))),
+                )
+              : h('div', { style: S.empty },
+                  balanceStatus.status === 'signedOut' ? '登录 DeepSeek 官方账户后可查看。'
+                    : balanceStatus.status === 'unavailable' ? '当前 DSH 未提供官方账户服务。'
+                      : '尚无官方额度数据。',
+                ),
+            h(DataControls, {
+              source: 'balance', item: draft.data.balance, disabled: locked,
+              onToggle: checked => handleToggle('balance', checked),
+              onUpdate: patch => handleUpdate('balance', patch),
+            }),
+            h('div', { style: S.meta },
+              '查询：' + timeText(balanceStatus.lastQueryAt) + ' · 发送：' + timeText(balanceStatus.lastSentAt),
+              balanceStatus.usageUrl && /^https?:\/\//i.test(balanceStatus.usageUrl)
+                ? h('a', { href: balanceStatus.usageUrl, target: '_blank', rel: 'noopener noreferrer', style: { ...S.link, marginLeft: 6 } }, '官方用量页 ↗')
+                : null,
+            ),
+            balanceStatus.lastQueryError ? h('div', { style: S.errorText }, '查询：' + balanceStatus.lastQueryError) : null,
+            balanceStatus.lastError ? h('div', { style: S.errorText }, balanceStatus.lastError) : null,
           ),
         ),
 
-        h('div', { style: S.footerNote }, 'DeepSeek Harness · PushMe 通知与数据推送插件。测试通知仅发送普通通知，不会修改 Token 或余额历史。'),
         h('div', { style: S.saveBar },
-          h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked ? { opacity: 0.6, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onSave }, busy === 'save' ? '保存中…' : '保存设置'),
-          h('button', { type: 'button', style: { ...S.btn, ...(locked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }, disabled: locked, onClick: onTest }, busy === 'test' ? '发送中…' : '发送测试通知'),
-          dirty ? h('span', { style: S.dirty }, '● 有未保存的更改') : h('span', { style: { ...S.helper, fontSize: 11.5 } }, '设置已同步'),
+          h('button', { type: 'button', style: { ...S.btnPrimary, ...(locked ? S.disabled : {}) }, disabled: locked, onClick: onSave }, busy === 'save' ? '保存中…' : '保存设置'),
+          h('button', { type: 'button', style: { ...S.btn, ...(locked ? S.disabled : {}) }, disabled: locked, onClick: onTest }, busy === 'test' ? '发送中…' : '发送测试通知'),
+          h('span', { style: S.spacer }),
+          dirty ? h('span', { style: S.dirty }, '有未保存的更改') : h('span', { style: S.saveState }, '已保存'),
         ),
       )
     }

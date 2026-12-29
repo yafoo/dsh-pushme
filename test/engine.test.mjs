@@ -267,6 +267,205 @@ test('official balance uses the DSH account service, sends only on change and ne
   engine.dispose()
 })
 
+test('manual token push works while automatic sending is off, ignores dedupe and uses the selected format', async () => {
+  const config = configure({
+    data: {
+      tokens: { enabled: false, intervalSec: 60, points: 3, format: 'svg' },
+      balance: { enabled: false },
+    },
+  })
+  const { engine, timers, sent } = createEngine(config)
+  engine.start()
+  engine.updateTokenUsage('session-manual', { uncachedInputTokens: 100_000, outputTokens: 20_000 })
+  assert.equal(timers.jobs.size, 0, 'disabled automatic sending must not create a timer')
+
+  assert.deepEqual(await engine.sendTokensNow(), { ok: true })
+  assert.deepEqual(await engine.sendTokensNow(), { ok: true })
+  assert.equal(sent.length, 2, 'each explicit request sends even when the snapshot is unchanged')
+  assert.equal(sent[0].message.type, 'svg')
+  assert.match(sent[0].message.content, /<svg [^>]*width="1080" height="528" viewBox="0 0 1080 528"/)
+  assert.equal(sent[0].message.title, 'DSH Token 消耗')
+  engine.dispose()
+  assert.equal((await engine.sendTokensNow()).code, 'DISABLED')
+})
+
+test('manual balance push refreshes first and sends immediately without changing automatic schedule', async () => {
+  let balance = { value: [{ currency: 'CNY', balance: '10.10' }], bonusWallets: [{ currency: 'CNY', balance: '0.20' }] }
+  let fail = false
+  let queries = 0
+  const account = {
+    async getState() {
+      return { status: 'signed-in', links: { usageUrl: 'https://platform.example.test/usage' } }
+    },
+    async getBalance() {
+      queries += 1
+      if (fail) throw new Error('wallet endpoint unavailable')
+      return { status: 'ready', ...balance }
+    },
+  }
+  const config = configure({
+    data: {
+      tokens: { enabled: false },
+      balance: { enabled: false, intervalSec: 30, points: 5, format: 'svg' },
+    },
+  })
+  const { engine, timers, sent } = createEngine(config, { account })
+  engine.start()
+  assert.equal(timers.jobs.size, 0)
+
+  assert.deepEqual(await engine.sendBalanceNow(), { ok: true })
+  assert.equal(queries, 1)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].message.type, 'svg')
+  assert.match(sent[0].message.content, /<svg [^>]*width="1080" height="528" viewBox="0 0 1080 528"/)
+
+  balance = { value: [{ currency: 'CNY', balance: '8.05' }], bonusWallets: [] }
+  timers.now += 5_000
+  assert.deepEqual(await engine.sendBalanceNow(), { ok: true })
+  assert.equal(queries, 2, 'immediate send must query the current wallet first')
+  assert.equal(sent.length, 2)
+  assert.equal(engine.balance.snapshot.total, '8.05')
+  assert.deepEqual(engine.balance.history.map(point => point.value), [10.3, 8.05])
+  assert.equal(timers.jobs.size, 0, 'manual sends do not start disabled automatic schedules')
+
+  fail = true
+  const failed = await engine.sendBalanceNow()
+  assert.equal(failed.ok, false)
+  assert.match(failed.error, /wallet endpoint unavailable/)
+  assert.equal(sent.length, 2, 'a failed refresh sends nothing')
+  assert.equal(engine.balance.snapshot.total, '8.05', 'last successful wallet remains available')
+  engine.dispose()
+  assert.equal((await engine.sendBalanceNow()).code, 'DISABLED')
+})
+
+test('manual pushes honor the independently selected chart type for every data card', async () => {
+  const account = {
+    async getState() {
+      return { status: 'signed-in', links: { usageUrl: 'https://platform.example.test/usage' } }
+    },
+    async getBalance() {
+      return { status: 'ready', value: [{ currency: 'CNY', balance: '10.10' }], bonusWallets: [{ currency: 'CNY', balance: '0.20' }] }
+    },
+  }
+  const config = configure({
+    data: {
+      tokens: { enabled: false, intervalSec: 60, points: 3, format: 'chart', chartType: 'pie' },
+      balance: { enabled: false, intervalSec: 30, points: 5, format: 'chart', chartType: 'bar' },
+      summary: { enabled: false, intervalSec: 60, format: 'chart', chartType: 'line' },
+    },
+  })
+  const { engine, sent } = createEngine(config, { account })
+  engine.start()
+
+  engine.updateTokenUsage('session-chart', { uncachedInputTokens: 100, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 0 })
+  assert.deepEqual(await engine.sendTokensNow(), { ok: true })
+  assert.equal(sent[0].message.type, 'chart')
+  assert.equal(sent[0].message.content, 'pie|4::100|未缓存输入,20|输出,30|缓存读,0|缓存写')
+
+  assert.deepEqual(await engine.sendBalanceNow(), { ok: true })
+  assert.equal(sent[1].message.type, 'chart')
+  assert.equal(sent[1].message.content, 'bar|5::10.3')
+
+  assert.deepEqual(await engine.sendUsageSummary(usageSummaryAt(START, 3_670_000)), { ok: true })
+  assert.equal(sent[2].message.type, 'chart')
+  assert.equal(sent[2].message.content, `line|30::4|${usageDayLabel(START)}`)
+  engine.dispose()
+})
+
+test('automatic token and balance cards honor their configured chart type', async () => {
+  const tokenConfig = configure({
+    data: {
+      tokens: { enabled: true, intervalSec: 60, points: 3, format: 'chart', chartType: 'bar' },
+      balance: { enabled: false },
+      summary: { enabled: false },
+    },
+  })
+  const tokens = createEngine(tokenConfig)
+  tokens.engine.start()
+  tokens.engine.updateTokenUsage('session-chart', { uncachedInputTokens: 100 })
+  await tokens.timers.advanceNext()
+  assert.equal(tokens.sent[0].message.type, 'chart')
+  assert.equal(tokens.sent[0].message.content, 'bar|3::0.0001')
+  tokens.engine.dispose()
+
+  const balanceConfig = configure({
+    data: {
+      tokens: { enabled: false },
+      balance: { enabled: true, intervalSec: 30, points: 5, format: 'chart', chartType: 'pie' },
+      summary: { enabled: false },
+    },
+  })
+  const account = {
+    async getState() {
+      return { status: 'signed-in', links: { usageUrl: 'https://platform.example.test/usage' } }
+    },
+    async getBalance() {
+      return { status: 'ready', value: [{ currency: 'CNY', balance: '10.10' }], bonusWallets: [{ currency: 'CNY', balance: '0.20' }] }
+    },
+  }
+  const balance = createEngine(balanceConfig, { account })
+  balance.engine.start()
+  await balance.timers.advanceNext()
+  await balance.timers.advanceNext()
+  assert.equal(balance.sent[0].message.type, 'chart')
+  assert.equal(balance.sent[0].message.content, 'pie|2::10.1|充值余额,0.2|赠金余额')
+  balance.engine.dispose()
+})
+
+test('automatic today-token push honors the configured message type and deduplicates the rendered data', async () => {
+  for (const format of ['data', 'markdata', 'echarts', 'svg']) {
+    const config = configure({
+      data: {
+        tokens: { enabled: false },
+        balance: { enabled: false },
+        summary: { enabled: true, intervalSec: 60, format },
+      },
+    })
+    const { engine, timers, sent } = createEngine(config, {
+      collectUsageSummary: async () => usageSummaryAt(START, 3_670_000),
+    })
+    engine.start()
+    await timers.advanceNext()
+    assert.equal(sent.length, 1, format + ' sends once when a new summary is checked')
+    assert.equal(sent[0].message.type, format)
+    if (format === 'svg') {
+      assert.match(sent[0].message.content, /<svg [^>]*width="1080" height="528" viewBox="0 0 1080 528"/)
+    }
+    await timers.advanceNext()
+    assert.equal(sent.length, 1, format + ' stays silent for an unchanged rendered summary')
+    assert.equal(engine.getStatus().usageSummary.format, format)
+    engine.dispose()
+  }
+})
+
+test('automatic today-token push honors the selected line, bar or pie chart', async () => {
+  for (const chartType of ['line', 'bar', 'pie']) {
+    const config = configure({
+      data: {
+        tokens: { enabled: false },
+        balance: { enabled: false },
+        summary: { enabled: true, intervalSec: 60, format: 'chart', chartType },
+      },
+    })
+    const { engine, timers, sent } = createEngine(config, {
+      collectUsageSummary: async () => usageSummaryAt(START, 3_670_000),
+    })
+    engine.start()
+    await timers.advanceNext()
+    assert.equal(sent.length, 1, chartType + ' sends once when a new summary is checked')
+    assert.equal(sent[0].message.type, 'chart')
+    if (chartType === 'pie') {
+      assert.equal(sent[0].message.content, 'pie|4::3670000|未缓存输入,0|输出,0|缓存读,0|缓存写')
+    } else {
+      assert.equal(sent[0].message.content, `${chartType}|30::4|${usageDayLabel(START)}`)
+    }
+    await timers.advanceNext()
+    assert.equal(sent.length, 1, chartType + ' stays silent for an unchanged summary')
+    assert.equal(engine.getStatus().usageSummary.chartType, chartType)
+    engine.dispose()
+  }
+})
+
 test('notifications follow native DSH events, deduplicate sequence numbers and honor per-node switches', async () => {
   const config = configure({
     notifications: {
@@ -551,6 +750,39 @@ test('automatic usage sends one chart on change, stays silent for unchanged tota
   assert.equal(restarted.sent[0].message.type, 'chart')
   assert.equal(restarted.sent[0].message.content, 'bar|30::3|16')
   restarted.engine.dispose()
+})
+
+test('manual usage push refuses to overlap an automatic check and releases its slot afterwards', async () => {
+  let releaseScan
+  const scanGate = new Promise(resolve => { releaseScan = resolve })
+  const summary = usageSummaryAt(START, 600_000)
+  const { engine, timers, sent } = createEngine(summaryOnly(), {
+    collectUsageSummary: async () => {
+      await scanGate
+      return summary
+    },
+  })
+  engine.start()
+  await timers.advanceNext()
+  assert.equal(engine.getStatus().usageSummary.inFlight, true)
+  assert.deepEqual(await engine.sendUsageSummary(summary), {
+    ok: false,
+    error: '今日用量正在检查或推送，请稍后重试。',
+    code: 'BUSY',
+  })
+  assert.equal(sent.length, 0, 'manual push waits instead of racing the automatic delivery')
+
+  releaseScan()
+  await settle()
+  assert.equal(sent.length, 1)
+  assert.equal(engine.getStatus().usageSummary.inFlight, false)
+  assert.equal(engine.recentSends[0].kind, 'usageChartAuto')
+
+  assert.deepEqual(await engine.sendUsageSummary(summary), { ok: true })
+  assert.equal(sent.length, 2, 'the manual action succeeds once the automatic check finishes')
+  assert.equal(engine.recentSends[0].kind, 'usageChart')
+  assert.equal(engine.getStatus().usageSummary.inFlight, false)
+  engine.dispose()
 })
 
 test('automatic usage summary skips failed or partial scans and retries after one interval', async () => {

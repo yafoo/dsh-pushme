@@ -47,7 +47,9 @@ test('defaults: official endpoint, empty key, safe notification and data choices
   )
   assert.equal(config.data.tokens.enabled, true)
   assert.equal(config.data.balance.enabled, true)
-  assert.deepEqual(config.data.summary, { enabled: true, intervalSec: 60 })
+  assert.equal(config.data.tokens.chartType, 'line')
+  assert.equal(config.data.balance.chartType, 'line')
+  assert.deepEqual(config.data.summary, { enabled: true, intervalSec: 60, format: 'chart', chartType: 'bar' })
   assert.equal(config.notificationType, 'text')
 })
 
@@ -128,9 +130,13 @@ test('patch validation enforces update-frequency, points and format limits', () 
     { data: { balance: { points: 1 } } },
     { data: { tokens: { points: 61 } } },
     { data: { tokens: { format: 'html' } } },
+    { data: { tokens: { chartType: 'scatter' } } },
     { data: { summary: { intervalSec: 59 } } },
     { data: { summary: { intervalSec: 86401 } } },
     { data: { summary: { enabled: 'yes' } } },
+    { data: { summary: { format: 'html' } } },
+    { data: { balance: { chartType: 'radar' } } },
+    { data: { summary: { chartType: 'donut' } } },
     { notificationType: 'html' },
     { notifications: { approval: 1 } },
     { notifications: { unknown: true } },
@@ -151,7 +157,7 @@ test('patch validation enforces update-frequency, points and format limits', () 
   })
   assert.equal(edge.data.tokens.intervalSec, 10)
   assert.equal(edge.data.balance.points, 60)
-  assert.deepEqual(edge.data.summary, { enabled: false, intervalSec: 60 })
+  assert.deepEqual(edge.data.summary, { enabled: false, intervalSec: 60, format: 'chart', chartType: 'bar' })
 })
 
 test('config location follows DSH_HOME and the store survives a save/load round trip', async () => {
@@ -296,11 +302,21 @@ test('token messages use M for display and bare numeric values for PushMe data f
   const chart = buildTokenMessage('chart', snapshot, history, 3)
   assert.equal(chart.content, 'line|3::0.0001,0.00012,0.00015')
   assert.equal(/[a-zA-Z]/.test(chart.content.split('::')[1]), false, 'chart values carry no unit suffix')
+  assert.equal(buildTokenMessage('chart', snapshot, history, 3, 'bar').content, 'bar|3::0.0001,0.00012,0.00015')
+  assert.equal(buildTokenMessage('chart', snapshot, history, 3, 'pie').content,
+    'pie|4::100|未缓存输入,20|输出,30|缓存读,0|缓存写')
   const option = JSON.parse(buildTokenMessage('echarts', snapshot, history, 3).content)
   assert.equal(option.animation, false)
   assert.equal(option.series[0].type, 'line')
   assert.deepEqual(option.series[0].data, [0.0001, 0.00012, 0.00015])
   assert.equal(option.title.subtext, '累计 0.00015M')
+  assert.equal(JSON.parse(buildTokenMessage('echarts', snapshot, history, 3, 'bar').content).series[0].type, 'bar')
+  const pie = JSON.parse(buildTokenMessage('echarts', snapshot, history, 3, 'pie').content)
+  assert.equal(pie.series[0].type, 'pie')
+  assert.deepEqual(pie.series[0].data, [
+    { name: '未缓存输入', value: 100 }, { name: '输出', value: 20 },
+    { name: '缓存读', value: 30 }, { name: '缓存写', value: 0 },
+  ])
   const svg = buildTokenMessage('svg', snapshot, history, 3)
   assert.match(svg.content, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/)
   assert.match(svg.content, /width="1080" height="528" viewBox="0 0 1080 528"/)
@@ -315,6 +331,7 @@ test('token messages use M for display and bare numeric values for PushMe data f
   assert.throws(() => buildTokenMessage('chart', snapshot, history, 1), RangeError)
   assert.throws(() => buildTokenMessage('chart', snapshot, history, 61), RangeError)
   assert.throws(() => buildTokenMessage('chart', { total: NaN }, history, 3), RangeError)
+  assert.throws(() => buildTokenMessage('chart', snapshot, history, 3, 'radar'), RangeError)
   assert.throws(() => buildTokenMessage('xml', snapshot, history, 3), RangeError)
 })
 
@@ -359,13 +376,20 @@ test('balance messages use official wallet snapshots in all formats', () => {
   assert.ok(!markdown.includes('最近更新') && !markdown.includes('2027'))
   assert.match(markdown, /来源：DeepSeek Harness 官方账户钱包/)
   assert.equal(buildBalanceMessage('chart', snapshot, history, 4).content, 'line|4::12.35,10.35')
+  assert.equal(buildBalanceMessage('chart', snapshot, history, 4, 'bar').content, 'bar|4::12.35,10.35')
+  assert.equal(buildBalanceMessage('chart', snapshot, history, 4, 'pie').content,
+    'pie|2::10.15|充值余额,0.2|赠金余额')
   assert.deepEqual(JSON.parse(buildBalanceMessage('echarts', snapshot, history, 4).content).series[0].data, [12.35, 10.35])
+  assert.equal(JSON.parse(buildBalanceMessage('echarts', snapshot, history, 4, 'bar').content).series[0].type, 'bar')
+  assert.deepEqual(JSON.parse(buildBalanceMessage('echarts', snapshot, history, 4, 'pie').content).series[0].data,
+    [{ name: '充值余额', value: 10.15 }, { name: '赠金余额', value: 0.2 }])
   const svg = buildBalanceMessage('svg', snapshot, history, 4).content
   assert.match(svg, /width="1080" height="528" viewBox="0 0 1080 528"/)
   assert.match(svg, />¥10\.35</)
   assert.match(svg, /<polyline/)
   assert.doesNotMatch(svg, /最近更新/)
   assert.throws(() => buildBalanceMessage('chart', { total: null }, history, 4), RangeError)
+  assert.throws(() => buildBalanceMessage('chart', snapshot, history, 4, 'scatter'), RangeError)
 })
 
 test('balance markdata displays cents without changing raw wallet precision', () => {
